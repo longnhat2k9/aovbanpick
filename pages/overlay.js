@@ -72,18 +72,22 @@ function DraftHud({ state, imageFor, currentPhase, remainingPct, redSide }) {
 
   return (
     <div className="bg-black/70 rounded-md overflow-hidden border border-white/10">
-      {/* hàng trên: ban + thanh thời gian */}
-      <div className="flex items-center" style={{ height: 26 }}>
-        <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
-          <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
+      {/* hàng trên: thanh thời gian chạy full chiều ngang (sát viền trái/phải, co dần vào giữa) */}
+      <div className="relative" style={{ height: 26 }}>
+        <div className="absolute left-0 right-0 bottom-0 h-[3px] bg-white/10 overflow-hidden">
+          <div
+            className="h-full mx-auto bg-arena-gold transition-all duration-300"
+            style={{ width: `${remainingPct}%` }}
+          />
         </div>
-        <div style={{ width: CENTER_W }} className="flex items-center justify-center px-3">
-          <div className="w-full h-[3px] bg-white/15 flex items-center justify-center overflow-hidden rounded-full">
-            <div className="h-full bg-white transition-all duration-300" style={{ width: `${remainingPct}%` }} />
+        <div className="relative flex items-center h-full">
+          <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
+            <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
           </div>
-        </div>
-        <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
-          <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
+          <div style={{ width: CENTER_W }} />
+          <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
+            <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
+          </div>
         </div>
       </div>
 
@@ -107,13 +111,14 @@ function BanRow({ side, state, imageFor, currentPhase }) {
   const bans = state.draft[side].bans;
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "ban" && currentPhase.slots?.includes(slot);
+  const activeBorder = side === "blue" ? "border-arena-blue" : "border-arena-red";
   return (
     <>
       {bans.map((champ, i) => (
         <div
           key={i}
           className={`w-5 h-5 bg-black/60 border overflow-hidden ${
-            isActive(i) ? "border-arena-gold" : "border-white/20"
+            isActive(i) ? activeBorder : "border-white/20"
           }`}
         >
           {champ && imageFor(champ) ? (
@@ -135,6 +140,7 @@ function PickRow({ side, state, team, imageFor, currentPhase, accent, reverse })
   const picks = state.draft[side].picks;
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "pick" && currentPhase.slots?.includes(slot);
+  const activeRing = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
 
   return (
     <div className={`flex ${reverse ? "flex-row-reverse" : ""}`}>
@@ -145,7 +151,7 @@ function PickRow({ side, state, team, imageFor, currentPhase, accent, reverse })
             key={i}
             style={{ width: CARD_W, height: 110 }}
             className={`relative bg-gradient-to-b ${ACCENTS[accent]} border-b-[3px] overflow-hidden ${
-              isActive(i) ? "ring-2 ring-arena-gold" : ""
+              isActive(i) ? `ring-2 ${activeRing}` : ""
             }`}
           >
             {champ && imageFor(champ) ? (

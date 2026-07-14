@@ -626,6 +626,7 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
   const Side = ({ side }) => {
     const teamKey = side === "blue" ? state.blueSide : state.blueSide === "A" ? "B" : "A";
     const color = side === "blue" ? "border-arena-blue" : "border-arena-red";
+    const ringColor = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
     const bans = state.draft[side].bans;
     const picks = state.draft[side].picks;
     const reverse = side === "red";
@@ -636,7 +637,7 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
             <button
               key={i}
               onClick={() => onClickBan(side, i)}
-              className={`rounded ${isActive(side, "ban", i) ? "ring-2 ring-arena-gold" : ""}`}
+              className={`rounded ${isActive(side, "ban", i) ? `ring-2 ${ringColor}` : ""}`}
             >
               <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} dimmed className={`border ${color}/40`} />
             </button>
@@ -648,7 +649,7 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
               key={i}
               onClick={() => onClickPick(side, i)}
               className={`flex items-center gap-2 rounded border px-2 py-1 w-44 ${color}/50 bg-arena-panel2 ${
-                isActive(side, "pick", i) ? "ring-2 ring-arena-gold" : ""
+                isActive(side, "pick", i) ? `ring-2 ${ringColor}` : ""
               } ${isSelected(side, i) ? "ring-2 ring-white" : ""} ${reverse ? "flex-row-reverse text-right" : ""}`}
             >
               <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} />
