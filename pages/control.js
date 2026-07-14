@@ -52,10 +52,26 @@ export default function ControlPage() {
     return [...blue.bans, ...blue.picks, ...red.bans, ...red.picks].filter(Boolean);
   }, [state]);
 
-  if (loading || !state) {
+  if (loading || (!state && !error)) {
     return (
       <div className="h-screen flex items-center justify-center bg-arena-bg text-white font-body">
         Đang tải dữ liệu trận đấu...
+      </div>
+    );
+  }
+
+  if (!state && error) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-arena-bg text-white font-body p-6">
+        <div className="max-w-lg space-y-3 text-center">
+          <div className="text-red-400 font-semibold">Không tải được dữ liệu trận đấu</div>
+          <div className="text-sm text-gray-400 break-words">{error}</div>
+          <div className="text-xs text-gray-500 text-left bg-arena-panel border border-arena-line rounded p-3 space-y-1">
+            <div>Kiểm tra lại:</div>
+            <div>1. Biến môi trường <code className="text-arena-gold">DATABASE_URL</code> đã được set đúng trong Vercel → Settings → Environment Variables (và đã Redeploy sau khi thêm) chưa?</div>
+            <div>2. Đã chạy <code className="text-arena-gold">npm run db:init</code> ở máy local, trỏ vào đúng DATABASE_URL đó, để tạo bảng match_state/champions chưa?</div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -438,7 +454,7 @@ function CtrlButton({ children, onClick, color = "gray", active, disabled }) {
 function MatchInfoTab({ state, save, updateTeam, updateLineup }) {
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <div className="space-y-1">
           <label className="text-xs text-gray-400">Tên vòng đấu</label>
           <input
@@ -454,6 +470,18 @@ function MatchInfoTab({ state, save, updateTeam, updateLineup }) {
             onChange={(e) => save({ ...state, matchInfo: { ...state.matchInfo, bo: e.target.value } })}
             className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
             placeholder="Bo3, Bo5..."
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-gray-400">Ván hiện tại (Game số mấy)</label>
+          <input
+            type="number"
+            min={1}
+            value={state.matchInfo.gameNumber}
+            onChange={(e) =>
+              save({ ...state, matchInfo: { ...state.matchInfo, gameNumber: Math.max(1, parseInt(e.target.value, 10) || 1) } })
+            }
+            className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
           />
         </div>
       </div>
