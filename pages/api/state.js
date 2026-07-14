@@ -1,18 +1,28 @@
 import { sql } from "../../lib/db";
 import { createDefaultState } from "../../lib/defaultState";
+import { DEFAULT_PHASES } from "../../lib/draftSequence";
 
 // GET  -> trả về state hiện tại (tạo mới nếu chưa có dòng nào)
 // POST -> ghi đè toàn bộ state (body = { data: {...} })
 // PATCH-> merge nông (shallow) 1 phần state (body = { patch: {...} }) — tiện cho các
 //         thao tác nhỏ như bật/tắt timer mà không cần gửi lại toàn bộ object.
+//
+// QUAN TRỌNG: field `phases` (thứ tự 15 lượt ban/pick) KHÔNG được tin theo dữ liệu đã lưu
+// trong DB — nó luôn được ép về đúng DEFAULT_PHASES đang có trong code (lib/draftSequence.js)
+// trước khi trả về / trước khi lưu. Lý do: nếu để DB tự giữ giá trị cũ, mỗi lần bạn sửa thứ
+// tự phase trong code thì các trận đấu đã tạo trước đó trong DB sẽ không tự cập nhật theo,
+// gây ra tình trạng "sửa code rồi mà web vẫn chạy thứ tự cũ".
+function withCurrentPhases(data) {
+  return { ...data, phases: DEFAULT_PHASES };
+}
 
 async function getOrCreateState() {
   const rows = await sql`SELECT data FROM match_state WHERE id = 1`;
-  if (rows.length > 0) return rows[0].data;
+  if (rows.length > 0) return withCurrentPhases(rows[0].data);
   const initial = createDefaultState();
   await sql`INSERT INTO match_state (id, data) VALUES (1, ${JSON.stringify(initial)}::jsonb)
             ON CONFLICT (id) DO NOTHING`;
-  return initial;
+  return withCurrentPhases(initial);
 }
 
 export default async function handler(req, res) {
@@ -26,6 +36,7 @@ export default async function handler(req, res) {
       const { data } = req.body || {};
       if (!data) return res.status(400).json({ error: "Thiếu field 'data'" });
       data.updatedAt = Date.now();
+      data.phases = DEFAULT_PHASES;
       await sql`
         INSERT INTO match_state (id, data, updated_at)
         VALUES (1, ${JSON.stringify(data)}::jsonb, now())
@@ -40,6 +51,7 @@ export default async function handler(req, res) {
       const current = await getOrCreateState();
       const merged = deepMerge(current, patch);
       merged.updatedAt = Date.now();
+      merged.phases = DEFAULT_PHASES;
       await sql`
         INSERT INTO match_state (id, data, updated_at)
         VALUES (1, ${JSON.stringify(merged)}::jsonb, now())
