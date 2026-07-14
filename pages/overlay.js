@@ -125,7 +125,7 @@ function DraftHud({ state, imageFor, roleFor, currentPhase, remaining, remaining
 
 function BanGroup({ side, state, imageFor, currentPhase, logo, reverse }) {
   const bans = state.draft[side].bans;
-  const isActive = (slot) => currentPhase && currentPhase.team === side && currentPhase.type === "ban" && currentPhase.slot === slot;
+  const isActive = (slot) => currentPhase && currentPhase.team === side && currentPhase.type === "ban" && currentPhase.slots?.includes(slot);
   return (
     <div className={`flex items-center gap-1.5 ${reverse ? "flex-row-reverse" : ""}`}>
       <div className="w-9 h-9 rounded-full bg-black/60 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
@@ -210,7 +210,7 @@ const ACCENTS = {
 
 function PickRow({ side, state, team, imageFor, roleFor, currentPhase, accent, reverse }) {
   const picks = state.draft[side].picks;
-  const isActive = (slot) => currentPhase && currentPhase.team === side && currentPhase.type === "pick" && currentPhase.slot === slot;
+  const isActive = (slot) => currentPhase && currentPhase.team === side && currentPhase.type === "pick" && currentPhase.slots?.includes(slot);
   const a = ACCENTS[accent];
 
   return (

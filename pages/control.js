@@ -100,6 +100,7 @@ export default function ControlPage() {
     save({ ...state, draft });
   };
 
+
   const swapPicks = (side, slotA, slotB) => {
     const draft = JSON.parse(JSON.stringify(state.draft));
     const tmp = draft[side].picks[slotA];
@@ -157,7 +158,7 @@ export default function ControlPage() {
     patch({
       control: {
         currentPhaseIndex: nextIndex,
-        timer: { remainingSeconds: state.control.phaseSeconds, running: false, lastStartedAt: null }
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() }
       }
     });
     setSwapSelection(null);
@@ -177,12 +178,44 @@ export default function ControlPage() {
 
   const openPickerFor = (opts) => setPicker(opts);
 
+  // Nếu ô vừa gán tướng nằm trong lượt đang active và sau khi gán, TẤT CẢ các ô của lượt đó
+  // đã có tướng -> tự động sang phase kế tiếp và bắt đầu đếm giờ luôn (không cần bấm Next).
+  const setDraftSlotWithAutoAdvance = (side, kind, slot, champName) => {
+    const draft = JSON.parse(JSON.stringify(state.draft));
+    draft[side][kind][slot] = champName;
+    let nextState = { ...state, draft };
+
+    const belongsToActivePhase =
+      champName &&
+      currentPhase &&
+      currentPhase.team === side &&
+      currentPhase.type === kind &&
+      currentPhase.slots?.includes(slot);
+
+    if (belongsToActivePhase) {
+      const allFilled = currentPhase.slots.every((s) => draft[side][kind][s]);
+      if (allFilled) {
+        const nextIndex = Math.min(state.control.currentPhaseIndex + 1, state.phases.length - 1);
+        nextState = {
+          ...nextState,
+          control: {
+            ...state.control,
+            currentPhaseIndex: nextIndex,
+            timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() }
+          }
+        };
+        setSwapSelection(null);
+      }
+    }
+    save(nextState);
+  };
+
   const onClickBan = (side, slot) => {
     openPickerFor({
       title: `Ban — ${side === "blue" ? "Xanh" : "Đỏ"} #${slot + 1}`,
       disabledNames: usedChampions.filter((n) => n !== state.draft[side].bans[slot]),
       onPick: (name) => {
-        setDraftSlot(side, "bans", slot, name);
+        setDraftSlotWithAutoAdvance(side, "bans", slot, name);
         setPicker(null);
       }
     });
@@ -206,7 +239,7 @@ export default function ControlPage() {
       title: `Pick — ${side === "blue" ? "Xanh" : "Đỏ"} #${slot + 1}`,
       disabledNames: usedChampions.filter((n) => n !== state.draft[side].picks[slot]),
       onPick: (name) => {
-        setDraftSlot(side, "picks", slot, name);
+        setDraftSlotWithAutoAdvance(side, "picks", slot, name);
         setPicker(null);
       }
     });
@@ -587,7 +620,7 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
   const imageFor = (name) => champions.find((c) => c.name === name)?.image_url || null;
   const phase = state.phases[state.control.currentPhaseIndex];
   const isActive = (side, kind, slot) =>
-    phase && phase.team === side && phase.type === kind && phase.slot === slot;
+    phase && phase.team === side && phase.type === kind && phase.slots?.includes(slot);
   const isSelected = (side, slot) => swapSelection?.side === side && swapSelection?.slot === slot;
 
   const Side = ({ side }) => {
