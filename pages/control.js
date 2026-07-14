@@ -627,35 +627,44 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
     const teamKey = side === "blue" ? state.blueSide : state.blueSide === "A" ? "B" : "A";
     const color = side === "blue" ? "border-arena-blue" : "border-arena-red";
     const ringColor = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
+    const bgColor = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
     const bans = state.draft[side].bans;
     const picks = state.draft[side].picks;
     const reverse = side === "red";
     return (
       <div className={`flex items-center gap-2 ${reverse ? "flex-row-reverse" : ""}`}>
         <div className="flex flex-col gap-1.5">
-          {bans.map((champ, i) => (
-            <button
-              key={i}
-              onClick={() => onClickBan(side, i)}
-              className={`rounded ${isActive(side, "ban", i) ? `ring-2 ${ringColor}` : ""}`}
-            >
-              <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} dimmed className={`border ${color}/40`} />
-            </button>
-          ))}
+          {bans.map((champ, i) => {
+            const active = isActive(side, "ban", i);
+            return (
+              <button
+                key={i}
+                onClick={() => onClickBan(side, i)}
+                className={`rounded ${active ? `ring-2 ${ringColor}` : ""} ${active && !champ ? bgColor : ""}`}
+              >
+                <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} dimmed className={`border ${color}/40`} />
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-col gap-1.5">
-          {picks.map((champ, i) => (
-            <button
-              key={i}
-              onClick={() => onClickPick(side, i)}
-              className={`flex items-center gap-2 rounded border px-2 py-1 w-44 ${color}/50 bg-arena-panel2 ${
-                isActive(side, "pick", i) ? `ring-2 ${ringColor}` : ""
-              } ${isSelected(side, i) ? "ring-2 ring-white" : ""} ${reverse ? "flex-row-reverse text-right" : ""}`}
-            >
-              <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} />
-              <span className="text-xs truncate">{champ || `Pick ${i + 1}`}</span>
-            </button>
-          ))}
+          {picks.map((champ, i) => {
+            const active = isActive(side, "pick", i);
+            return (
+              <button
+                key={i}
+                onClick={() => onClickPick(side, i)}
+                className={`flex items-center gap-2 rounded border px-2 py-1 w-44 ${
+                  active && !champ ? `${bgColor} border-transparent` : `${color}/50 bg-arena-panel2`
+                } ${active ? `ring-2 ${ringColor}` : ""} ${isSelected(side, i) ? "ring-2 ring-white" : ""} ${
+                  reverse ? "flex-row-reverse text-right" : ""
+                }`}
+              >
+                <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} />
+                <span className="text-xs truncate">{champ || `Pick ${i + 1}`}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="text-xs w-16 text-gray-400 font-display">
           {state.teams[teamKey].name}

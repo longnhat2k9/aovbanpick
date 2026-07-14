@@ -112,21 +112,25 @@ function BanRow({ side, state, imageFor, currentPhase }) {
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "ban" && currentPhase.slots?.includes(slot);
   const activeBorder = side === "blue" ? "border-arena-blue" : "border-arena-red";
+  const activeBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
   return (
     <>
-      {bans.map((champ, i) => (
-        <div
-          key={i}
-          className={`w-5 h-5 bg-black/60 border overflow-hidden ${
-            isActive(i) ? activeBorder : "border-white/20"
-          }`}
-        >
-          {champ && imageFor(champ) ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover grayscale" />
-          ) : null}
-        </div>
-      ))}
+      {bans.map((champ, i) => {
+        const active = isActive(i);
+        return (
+          <div
+            key={i}
+            className={`w-5 h-5 border overflow-hidden ${active ? activeBorder : "border-white/20"} ${
+              active && !champ ? activeBg : "bg-black/60"
+            }`}
+          >
+            {champ && imageFor(champ) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover grayscale" />
+            ) : null}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -141,18 +145,20 @@ function PickRow({ side, state, team, imageFor, currentPhase, accent, reverse })
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "pick" && currentPhase.slots?.includes(slot);
   const activeRing = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
+  const activeBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
 
   return (
     <div className={`flex ${reverse ? "flex-row-reverse" : ""}`}>
       {picks.map((champ, i) => {
         const nickname = team.lineup[i] || "";
+        const active = isActive(i);
         return (
           <div
             key={i}
             style={{ width: CARD_W, height: 110 }}
-            className={`relative bg-gradient-to-b ${ACCENTS[accent]} border-b-[3px] overflow-hidden ${
-              isActive(i) ? `ring-2 ${activeRing}` : ""
-            }`}
+            className={`relative overflow-hidden ${
+              active && !champ ? activeBg : `bg-gradient-to-b ${ACCENTS[accent]}`
+            } border-b-[3px] ${active ? `ring-2 ${activeRing}` : ""}`}
           >
             {champ && imageFor(champ) ? (
               // eslint-disable-next-line @next/next/no-img-element
