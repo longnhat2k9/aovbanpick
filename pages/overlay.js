@@ -40,6 +40,15 @@ export default function OverlayPage() {
     );
   }
 
+  if (view === "lastpick-a" || view === "lastpick-b") {
+    const teamKey = view === "lastpick-a" ? "A" : "B";
+    return (
+      <div className="min-h-screen bg-transparent text-white font-body p-3">
+        <TeamLastPickPanel state={state} teamKey={teamKey} imageFor={imageFor} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-transparent text-white font-body flex items-end justify-center p-2">
       <Head>
@@ -184,6 +193,46 @@ function TeamLogo({ team }) {
       ) : (
         <span className="text-[7px] text-white/40">LOGO</span>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Overlay riêng cho Last Pick của 1 đội (Team A hoặc Team B) — đồng bộ trực tiếp với
+// mục "2. Last Pick" ở trang /control, hiện đầy đủ TẤT CẢ các ván đã ghi nhận.
+// Dùng riêng biệt: /overlay?view=lastpick-a  và  /overlay?view=lastpick-b
+// ---------------------------------------------------------------------------------------
+function TeamLastPickPanel({ state, teamKey, imageFor }) {
+  const team = state.teams[teamKey];
+  const rows = state.lastPicks[teamKey];
+
+  return (
+    <div className="inline-flex flex-col gap-1.5 bg-black/70 border border-white/10 rounded-md px-3 py-2">
+      <div className="flex items-center gap-2 pb-1 border-b border-white/10">
+        <div className="w-6 h-6 rounded-full bg-black/40 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
+          {team.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={team.logo} alt="" className="w-full h-full object-cover" />
+          ) : null}
+        </div>
+        <span className="text-sm font-display font-bold uppercase tracking-wide">{team.name}</span>
+        <span className="text-[10px] text-white/40 ml-auto">Last Pick</span>
+      </div>
+      {rows.map((row, rowIdx) => (
+        <div key={rowIdx} className="flex items-center gap-2">
+          <span className="text-[10px] text-white/50 w-10 shrink-0">Ván {rowIdx + 1}</span>
+          <div className="flex gap-1">
+            {row.map((champ, i) => (
+              <div key={i} className="w-8 h-8 bg-black/50 border border-white/15 overflow-hidden flex items-center justify-center">
+                {champ && imageFor(champ) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -69,10 +69,10 @@ Trong OBS: **Sources → + → Browser Source**
 
 Bạn có thể tách overlay thành nhiều Browser Source riêng biệt (đặt vị trí khác nhau trên
 canvas OBS) bằng query param `?view=`:
-- `/overlay?view=matchinfo` — chỉ thanh tỉ số + tên đội
-- `/overlay?view=draft` — chỉ khung ban/pick + đồng hồ đếm ngược + tên phase
-- `/overlay?view=lastpick` — chỉ bảng tướng các ván trước
-- `/overlay` (không query) hoặc `?view=all` — gộp cả 3 trong 1 khung dọc
+- `/overlay` (không query) hoặc `?view=all` — khối Ban/Pick + bảng trận đấu chính (như ảnh mẫu)
+- `/overlay?view=lastpick-a` — Last Pick RIÊNG của Team A, đồng bộ trực tiếp mục "2. Last Pick" ở /control
+- `/overlay?view=lastpick-b` — Last Pick RIÊNG của Team B
+- `/overlay?view=lastpick` — Last Pick gọn 2 góc (cả 2 đội cùng khung, chỉ ván gần nhất)
 
 ## 6. Những điều cần biết khi dùng
 
