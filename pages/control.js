@@ -9,7 +9,8 @@ const TABS = [
   { key: "info", label: "1. Thông tin trận đấu" },
   { key: "lastpick", label: "2. Last Pick" },
   { key: "draft", label: "3. Draft" },
-  { key: "champions", label: "4. Quản lý tướng" }
+  { key: "champions", label: "4. Quản lý tướng" },
+  { key: "audio", label: "5. Âm thanh" }
 ];
 
 export default function ControlPage() {
@@ -130,7 +131,12 @@ export default function ControlPage() {
 
   // ---------- Cột 2: nút điều khiển ----------
   const doStart = () => {
-    patch({ control: { timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() } } });
+    patch({
+      control: {
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
+        bgMusicPlaying: true
+      }
+    });
   };
   const doStop = () => {
     const remaining = computeRemainingSeconds(state.control.timer);
@@ -148,17 +154,20 @@ export default function ControlPage() {
       control: {
         ...state.control,
         currentPhaseIndex: 0,
-        timer: { remainingSeconds: state.control.phaseSeconds, running: false, lastStartedAt: null }
+        timer: { remainingSeconds: state.control.phaseSeconds, running: false, lastStartedAt: null },
+        bgMusicPlaying: false
       }
     });
     setSwapSelection(null);
   };
   const doNext = () => {
+    const finishedPhase = state.phases[state.control.currentPhaseIndex];
     const nextIndex = Math.min(state.control.currentPhaseIndex + 1, state.phases.length - 1);
     patch({
       control: {
         currentPhaseIndex: nextIndex,
-        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() }
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
+        soundEvent: soundEventFor(finishedPhase, state.control.soundEvent)
       }
     });
     setSwapSelection(null);
@@ -178,18 +187,27 @@ export default function ControlPage() {
 
   const openPickerFor = (opts) => setPicker(opts);
 
+  // Chỉ phát hiệu ứng cho phase "ban"/"pick" vừa kết thúc — phase "swap" không có hiệu ứng
+  // riêng, nhạc nền cứ tiếp tục chạy bình thường.
+  const soundEventFor = (finishedPhase, prevEvent) => {
+    if (!finishedPhase || finishedPhase.type === "swap") return prevEvent;
+    return { type: finishedPhase.type, id: Date.now() };
+  };
+
   // Nếu ô vừa gán tướng nằm trong lượt đang active và sau khi gán, TẤT CẢ các ô của lượt đó
-  // đã có tướng -> tự động sang phase kế tiếp và bắt đầu đếm giờ luôn (không cần bấm Next).
+  // đã có tướng -> tự động sang phase kế tiếp, bắt đầu đếm giờ, và phát hiệu ứng âm thanh
+  // tương ứng (ban/pick) — không cần bấm Next.
   const setDraftSlotWithAutoAdvance = (side, kind, slot, champName) => {
     const draft = JSON.parse(JSON.stringify(state.draft));
     draft[side][kind][slot] = champName;
     let nextState = { ...state, draft };
 
+    const kindSingular = kind === "bans" ? "ban" : "pick";
     const belongsToActivePhase =
       champName &&
       currentPhase &&
       currentPhase.team === side &&
-      currentPhase.type === kind &&
+      currentPhase.type === kindSingular &&
       currentPhase.slots?.includes(slot);
 
     if (belongsToActivePhase) {
@@ -201,7 +219,8 @@ export default function ControlPage() {
           control: {
             ...state.control,
             currentPhaseIndex: nextIndex,
-            timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() }
+            timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
+            soundEvent: soundEventFor(currentPhase, state.control.soundEvent)
           }
         };
         setSwapSelection(null);
@@ -306,12 +325,13 @@ export default function ControlPage() {
             />
           )}
           {activeTab === "champions" && <ChampionsTab champions={champions} refresh={refreshChampions} />}
+          {activeTab === "audio" && <AudioTab state={state} save={save} />}
         </div>
       </div>
 
       {/* ---------- Phần 5: Control bar cố định, chiếm ~1/3 màn hình ---------- */}
       <div className="h-[33vh] min-h-[300px] border-t-2 border-arena-gold/60 bg-arena-panel flex flex-col">
-        <div className="px-4 pt-2 pb-1 text-xs font-display tracking-widest text-arena-gold">5. CONTROL</div>
+        <div className="px-4 pt-2 pb-1 text-xs font-display tracking-widest text-arena-gold">6. CONTROL</div>
         <div className="flex-1 grid grid-cols-3 gap-0 divide-x divide-arena-line overflow-hidden">
           {/* Cột 1: thông tin game đấu */}
           <div className="p-3 overflow-y-auto scrollbar-thin space-y-3">
@@ -800,6 +820,60 @@ function ChampionsTab({ champions, refresh }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// =====================================================================================
+// PHẦN 5: QUẢN LÝ ÂM THANH
+// =====================================================================================
+function AudioTab({ state, save }) {
+  const setAudio = (field, value) => {
+    save({ ...state, audio: { ...state.audio, [field]: value } });
+  };
+
+  const fields = [
+    {
+      key: "bgMusicUrl",
+      label: "Nhạc nền Ban/Pick",
+      desc: "Phát (lặp lại) ngay khi bấm Start lần đầu, chạy xuyên suốt qua các phase kể cả lúc Stop/Continue, chỉ dừng khi bấm Reset."
+    },
+    {
+      key: "banSoundUrl",
+      label: "Hiệu ứng kết thúc phase CẤM",
+      desc: "Phát đè lên nhạc nền (không dừng nhạc nền) mỗi khi 1 phase Cấm tướng vừa kết thúc (bấm Next hoặc tự động sang phase)."
+    },
+    {
+      key: "pickSoundUrl",
+      label: "Hiệu ứng kết thúc phase CHỌN",
+      desc: "Tương tự hiệu ứng Cấm nhưng dùng cho phase Chọn tướng. Riêng phase Swap sẽ không phát hiệu ứng nào."
+    }
+  ];
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <p className="text-sm text-gray-400">
+        Dán link file âm thanh (mp3/wav, phải là link truy cập trực tiếp — ví dụ link tải trực tiếp từ
+        Google Drive/Dropbox dạng public, hoặc file host ở đâu đó có CORS mở). Việc phát nhạc thực sự diễn ra
+        ở trang <code className="text-arena-gold">/overlay</code> (trang OBS capture) chứ không phải ở đây,
+        vì đó mới là nơi khán giả nghe được.
+      </p>
+      {fields.map((f) => (
+        <div key={f.key} className="border border-arena-line rounded-lg p-4 bg-arena-panel space-y-2">
+          <label className="text-sm font-medium text-white">{f.label}</label>
+          <input
+            value={state.audio[f.key]}
+            onChange={(e) => setAudio(f.key, e.target.value)}
+            placeholder="https://..."
+            className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-gray-500">{f.desc}</p>
+          {state.audio[f.key] && (
+            // eslint-disable-next-line jsx-a11y/media-has-caption
+            <audio controls src={state.audio[f.key]} className="w-full h-9" />
+          )}
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
-import { useMatchState, useChampions, computeRemainingSeconds } from "../lib/hooks";
+import { useMatchState, useChampions, computeRemainingSeconds, useDraftAudio } from "../lib/hooks";
 
 // Trang dán vào OBS Browser Source (nền trong suốt).
 // Bố cục mặc định (?view=all hoặc không truyền view) = 1 khối HUD gọn duy nhất, giống ảnh mẫu:
@@ -22,6 +22,11 @@ export default function OverlayPage() {
   const currentPhase = useMemo(() => (state ? state.phases[state.control.currentPhaseIndex] : null), [state]);
   const remaining = state ? computeRemainingSeconds(state.control.timer) : 0;
   const remainingPct = state ? Math.max(0, Math.min(100, (remaining / state.control.phaseSeconds) * 100)) : 0;
+
+  // Chỉ phát âm thanh ở overlay chính (Ban/Pick) — tránh phát trùng nếu bạn còn mở thêm
+  // 2 overlay Last Pick riêng (lastpick-a / lastpick-b) làm Browser Source khác trong OBS.
+  const audioEnabled = !["lastpick", "lastpick-a", "lastpick-b"].includes(view);
+  useDraftAudio(state, audioEnabled);
 
   if (loading || (!state && !error)) return null;
 

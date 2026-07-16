@@ -94,3 +94,10 @@ canvas OBS) bằng query param `?view=`:
 - **Quản lý tướng (Phần 4)**: danh sách được seed sẵn ~100+ tướng khi bạn load `/api/champions`
   lần đầu, nhưng game ra tướng mới liên tục — vào tab "4. Quản lý tướng" ở `/control` để
   thêm tướng mới / dán link ảnh / xoá tướng không cần.
+- **Âm thanh (Phần 5)**: dán link nhạc nền + 2 hiệu ứng (kết thúc phase Cấm / kết thúc phase
+  Chọn) ở tab "5. Âm thanh". Việc PHÁT nhạc thực tế diễn ra ở trang `/overlay` (vì đó là trang
+  OBS capture, khán giả nghe được từ đó chứ không phải từ `/control`). Nhạc nền tự phát (lặp)
+  từ lúc bấm Start lần đầu, chạy xuyên suốt qua Stop/Continue/Next, chỉ dừng khi bấm Reset.
+  Hiệu ứng Cấm/Chọn phát đè lên (không dừng nhạc nền) mỗi khi 1 phase Cấm/Chọn kết thúc; phase
+  Swap không có hiệu ứng riêng. Nếu OBS không tự phát âm thanh, kiểm tra lại thuộc tính
+  Browser Source có đang bị tắt tiếng (mute) hay "Control audio via OBS" hay không.
