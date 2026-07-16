@@ -194,39 +194,12 @@ export default function ControlPage() {
     return { type: finishedPhase.type, id: Date.now() };
   };
 
-  // Nếu ô vừa gán tướng nằm trong lượt đang active và sau khi gán, TẤT CẢ các ô của lượt đó
-  // đã có tướng -> tự động sang phase kế tiếp, bắt đầu đếm giờ, và phát hiệu ứng âm thanh
-  // tương ứng (ban/pick) — không cần bấm Next.
+  // Gán tướng vào 1 ô ban/pick — CHỈ cập nhật ô đó, không tự động sang phase kế tiếp.
+  // Việc chuyển phase luôn do bạn chủ động bấm Next (để tuyển thủ có thể đổi ý trước khi khoá).
   const setDraftSlotWithAutoAdvance = (side, kind, slot, champName) => {
     const draft = JSON.parse(JSON.stringify(state.draft));
     draft[side][kind][slot] = champName;
-    let nextState = { ...state, draft };
-
-    const kindSingular = kind === "bans" ? "ban" : "pick";
-    const belongsToActivePhase =
-      champName &&
-      currentPhase &&
-      currentPhase.team === side &&
-      currentPhase.type === kindSingular &&
-      currentPhase.slots?.includes(slot);
-
-    if (belongsToActivePhase) {
-      const allFilled = currentPhase.slots.every((s) => draft[side][kind][s]);
-      if (allFilled) {
-        const nextIndex = Math.min(state.control.currentPhaseIndex + 1, state.phases.length - 1);
-        nextState = {
-          ...nextState,
-          control: {
-            ...state.control,
-            currentPhaseIndex: nextIndex,
-            timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
-            soundEvent: soundEventFor(currentPhase, state.control.soundEvent)
-          }
-        };
-        setSwapSelection(null);
-      }
-    }
-    save(nextState);
+    save({ ...state, draft });
   };
 
   const onClickBan = (side, slot) => {
