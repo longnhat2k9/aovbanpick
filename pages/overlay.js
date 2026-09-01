@@ -41,6 +41,12 @@ export default function OverlayPage() {
       <Head>
         <title>AOV Ban Pick — Overlay</title>
       </Head>
+      <style jsx global>{`
+        html,
+        body {
+          background: transparent !important;
+        }
+      `}</style>
 
       {!state.control.draftStarted ? (
         <IdleMatchPanel state={state} blue={blue} red={red} />
