@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Head from "next/head";
 import { useMatchState, useChampions, computeRemainingSeconds, useDraftAudio } from "../lib/hooks";
 
@@ -12,15 +12,25 @@ import { useMatchState, useChampions, computeRemainingSeconds, useDraftAudio } f
 // - Ô đang tới lượt mà CHƯA chọn tướng: tô màu nền theo đội (xanh/đỏ).
 // - Ô đang tới lượt mà ĐÃ chọn nhưng CHƯA khoá (chưa bấm Next): tô vàng (đang "nháy").
 // - Ô đã khoá (không còn là phase hiện tại nữa): hiện ảnh tướng thật (ban = xám).
-// - Thanh thời gian chỉ hiện dưới đội đang tới lượt, chạy từ mép ngoài vào giữa; khoá
-//   xong thì nhảy sang đội đối diện và chạy lại từ đầu.
+// - Thanh thời gian: 1 đường trắng full chiều ngang toàn khối, đè lên là 1 thanh xanh chạy
+//   từ giữa lớn dần ra 2 bên theo thời gian — dùng chung cho MỌI phase (kể cả swap).
 export default function OverlayPage() {
   const { state, loading, error } = useMatchState(1000);
   const { champions } = useChampions();
+  const [, forceTick] = useState(0);
 
   const imageFor = (name) => champions.find((c) => c.name === name)?.image_url || null;
 
   const currentPhase = useMemo(() => (state ? state.phases[state.control.currentPhaseIndex] : null), [state]);
+
+  // Tick riêng mỗi 60ms để thanh thời gian chạy mượt liên tục, độc lập với chu kỳ poll
+  // state 1 giây/lần (nếu chỉ dựa vào poll, thanh sẽ nhảy giật 1 lần/giây).
+  useEffect(() => {
+    if (!state?.control?.timer?.running) return;
+    const id = setInterval(() => forceTick((t) => t + 1), 60);
+    return () => clearInterval(id);
+  }, [state?.control?.timer?.running]);
+
   const remaining = state ? computeRemainingSeconds(state.control.timer) : 0;
   const remainingPct = state ? Math.max(0, Math.min(100, (remaining / state.control.phaseSeconds) * 100)) : 0;
 
@@ -152,20 +162,17 @@ const CENTER_W = 220;
 function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, redSide }) {
   return (
     <div className="bg-black/75 border border-white/10">
-      {/* hàng ban + thanh thời gian (chỉ hiện dưới đội đang tới lượt) */}
-      <div className="flex items-end" style={{ height: BAN_H + 6 }}>
-        <div style={{ width: SIDE_W }} className="flex flex-col gap-[2px]">
-          <div className="flex items-center gap-1 px-1">
-            <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
-          </div>
-          <TimerBar show={currentPhase?.team === "blue"} remainingPct={remainingPct} anchor="end" />
+      {/* thanh thời gian: full chiều ngang toàn khối, dùng chung cho MỌI phase kể cả swap */}
+      <CenterOutTimerBar remainingPct={remainingPct} />
+
+      {/* hàng ban */}
+      <div className="flex items-center" style={{ height: BAN_H + 6 }}>
+        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1">
+          <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
         <div style={{ width: CENTER_W }} />
-        <div style={{ width: SIDE_W }} className="flex flex-col gap-[2px]">
-          <div className="flex items-center gap-1 px-1 flex-row-reverse">
-            <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
-          </div>
-          <TimerBar show={currentPhase?.team === "red"} remainingPct={remainingPct} anchor="start" />
+        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1 flex-row-reverse">
+          <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
       </div>
 
@@ -185,14 +192,19 @@ function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, redS
   );
 }
 
-// Thanh thời gian: full chiều rộng của khối 1 đội, neo về phía TRONG (gần bảng trận đấu)
-// và co dần từ mép NGOÀI vào giữa khi hết giờ. anchor="end" (neo phải, dùng cho đội Xanh
-// bên trái) / anchor="start" (neo trái, dùng cho đội Đỏ bên phải).
-function TimerBar({ show, remainingPct, anchor }) {
-  if (!show) return <div style={{ height: 3 }} />;
+// 1 đường trắng chạy hết chiều ngang toàn khối (cả 2 bên), đè lên trên là 1 thanh xanh lớn
+// dần từ chính giữa ra 2 mép khi thời gian trôi qua — áp dụng cho MỌI phase, kể cả swap.
+// Không dùng CSS transition (dễ giật khi cập nhật không đều) — thay vào đó overlay tự tick
+// mỗi 60ms nên width đã tự mượt theo từng khung hình.
+function CenterOutTimerBar({ remainingPct }) {
+  const elapsedPct = 100 - remainingPct;
   return (
-    <div className={`flex ${anchor === "end" ? "justify-end" : "justify-start"}`} style={{ height: 3 }}>
-      <div className="h-full bg-arena-gold transition-all duration-300" style={{ width: `${remainingPct}%` }} />
+    <div className="relative w-full" style={{ height: 4 }}>
+      <div className="absolute inset-0 bg-white/80" />
+      <div
+        className="absolute top-0 h-full bg-arena-blue"
+        style={{ left: `${50 - elapsedPct / 2}%`, width: `${elapsedPct}%` }}
+      />
     </div>
   );
 }
