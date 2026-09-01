@@ -157,24 +157,28 @@ const BAN_H = 40;
 const CARD_W = 112;
 const CARD_H = 112;
 const SIDE_W = CARD_W * 5;
-const CENTER_W = 220;
+const CENTER_W = 240;
 
 function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, redSide }) {
   return (
     <div className="bg-black/75 border border-white/10">
-      {/* thanh thời gian: full chiều ngang toàn khối, dùng chung cho MỌI phase kể cả swap */}
-      <CenterOutTimerBar remainingPct={remainingPct} />
-
-      {/* hàng ban */}
+      {/* hàng ban — tên vòng đấu nằm cùng hàng, ở giữa */}
       <div className="flex items-center" style={{ height: BAN_H + 6 }}>
         <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1">
           <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
-        <div style={{ width: CENTER_W }} />
+        <div style={{ width: CENTER_W }} className="flex items-center justify-center px-2">
+          <span className="text-arena-gold font-display font-bold text-sm tracking-wide uppercase truncate">
+            {state.matchInfo.roundName}
+          </span>
+        </div>
         <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1 flex-row-reverse">
           <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
       </div>
+
+      {/* thanh thời gian: full chiều ngang toàn khối, nằm dưới hàng ban, dùng chung cho MỌI phase kể cả swap */}
+      <CenterOutTimerBar remainingPct={remainingPct} />
 
       {/* hàng pick + bảng trận đấu */}
       <div className="flex items-stretch">
@@ -297,18 +301,15 @@ function PickRow({ side, state, team, imageFor, currentPhase, reverse }) {
 
 function CompactMatchPanel({ state, blue, red }) {
   return (
-    <div className="h-full flex flex-col items-center justify-center bg-black/40 px-2 py-1 gap-1">
-      <div className="text-arena-gold font-display font-bold text-base tracking-wide uppercase">
-        {state.matchInfo.roundName}
+    <div className="h-full flex items-center justify-center bg-black/40 px-2 py-1 gap-4">
+      <div className="flex flex-col items-center gap-1">
+        <TeamBox team={blue} size={64} />
+        <span className="text-2xl font-display font-bold tabular-nums">{blue.score}</span>
       </div>
-      <div className="flex items-center gap-3">
-        <TeamBox team={blue} size={36} />
-        <span className="text-[10px] text-white/50 font-display">VS</span>
-        <TeamBox team={red} size={36} />
-      </div>
-      <div className="flex items-center gap-4 font-display">
-        <span className="text-2xl font-bold tabular-nums">{blue.score}</span>
-        <span className="text-2xl font-bold tabular-nums">{red.score}</span>
+      <span className="text-xs text-white/50 font-display">VS</span>
+      <div className="flex flex-col items-center gap-1">
+        <TeamBox team={red} size={64} />
+        <span className="text-2xl font-display font-bold tabular-nums">{red.score}</span>
       </div>
     </div>
   );
