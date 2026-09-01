@@ -202,18 +202,29 @@ function BanRow({ side, state, imageFor, currentPhase }) {
     <>
       {bans.map((champ, i) => {
         const active = isActive(i);
+        const previewing = active && champ; // đã chọn nhưng chưa bấm Next (chưa khoá)
+        const locked = champ && !active; // đã qua phase này -> đã khoá
         return (
           <div
             key={i}
             style={{ width: BAN_W, height: BAN_H }}
-            className={`border overflow-hidden ${teamBorder} ${
-              active && !champ ? teamBg : active && champ ? "bg-arena-gold" : "bg-black/50"
+            className={`relative border overflow-hidden ${teamBorder} ${
+              active && !champ ? teamBg : "bg-black/50"
             }`}
           >
-            {champ && !active && imageFor(champ) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover grayscale" />
-            ) : null}
+            {champ && imageFor(champ) && (
+              previewing ? (
+                // đang nháy: ảnh thu nhỏ vào trong, chừa viền vàng lộ ra xung quanh
+                <div className="absolute inset-[3px] border border-arena-gold overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover grayscale" />
+                </div>
+              ) : (
+                // đã khoá: ảnh phóng to phủ kín toàn bộ ô, không còn viền
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageFor(champ)} alt={champ} className="absolute inset-0 w-full h-full object-cover grayscale" />
+              )
+            )}
           </div>
         );
       })}
@@ -233,32 +244,32 @@ function PickRow({ side, state, team, imageFor, currentPhase, reverse }) {
       {picks.map((champ, i) => {
         const nickname = team.lineup[i] || "";
         const active = isActive(i);
-        const locked = champ && !active;
-        const previewing = champ && active;
+        const previewing = active && champ; // đã chọn nhưng chưa bấm Next (chưa khoá)
         return (
-          <div
-            key={i}
-            style={{ width: CARD_W, height: CARD_H }}
-            className={`relative border overflow-hidden ${previewing ? "border-arena-gold" : teamBorder}`}
-          >
-            {/* nền/màu trạng thái */}
-            <div
-              className={`absolute inset-0 ${
-                active && !champ ? teamBg : previewing ? "bg-arena-gold" : "bg-black/40"
-              }`}
-            />
-            {/* ảnh tướng thật — chỉ hiện khi đã khoá (không active nữa) */}
-            {locked && imageFor(champ) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageFor(champ)} alt={champ} className="absolute inset-0 w-full h-full object-cover" />
-            ) : null}
-            {locked && (
-              <div className="absolute bottom-0 left-0 right-0 bg-black/55 py-1 text-center">
-                <span className="text-[11px] font-display font-bold uppercase tracking-wide truncate px-0.5 block">
-                  {nickname}
-                </span>
-              </div>
-            )}
+          <div key={i} style={{ width: CARD_W, height: CARD_H }} className={`relative border overflow-hidden ${teamBorder}`}>
+            {/* nền màu team khi đang tới lượt mà chưa chọn tướng */}
+            {active && !champ && <div className={`absolute inset-0 z-0 ${teamBg}`} />}
+
+            {champ &&
+              imageFor(champ) &&
+              (previewing ? (
+                // đang nháy: ảnh thu nhỏ vào trong, chừa viền vàng lộ ra xung quanh
+                <div className="absolute inset-1.5 z-0 border-2 border-arena-gold overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                // đã khoá: ảnh phóng to phủ kín toàn bộ ô, không còn viền
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageFor(champ)} alt={champ} className="absolute inset-0 z-0 w-full h-full object-cover" />
+              ))}
+
+            {/* tên tuyển thủ LUÔN hiện, kể cả khi chưa chọn/chưa khoá tướng */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 bg-black/55 py-1 text-center">
+              <span className="text-[11px] font-display font-bold uppercase tracking-wide truncate px-0.5 block">
+                {nickname}
+              </span>
+            </div>
           </div>
         );
       })}
