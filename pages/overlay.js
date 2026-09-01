@@ -1,19 +1,20 @@
 import { useMemo } from "react";
 import Head from "next/head";
-import { useRouter } from "next/router";
 import { useMatchState, useChampions, computeRemainingSeconds, useDraftAudio } from "../lib/hooks";
 
-// Trang dán vào OBS Browser Source (nền trong suốt).
-// Bố cục mặc định (?view=all hoặc không truyền view) = 1 khối HUD gọn duy nhất, giống ảnh mẫu:
-//   Hàng trên (mỏng)  : icon CẤM tướng (đen trắng, nhỏ) — trái + phải, ở giữa là thanh thời
-//                        gian co dần từ 2 đầu vào giữa (không có chữ số giây / tên phase).
-//   Hàng dưới (chính) : 5 thẻ CHỌN tướng mỗi bên (ảnh tướng lớn + tên người chơi) hai bên,
-//                        ở giữa là bảng: tên vòng đấu, logo 2 đội + VS, tỉ số + thể thức (BoX).
+// MỘT trang overlay DUY NHẤT — dán link này vào OBS Browser Source, không còn các link
+// ?view=... riêng lẻ nữa. Toàn bộ hiển thị/ẩn (Last Pick, Ban/Pick) đều điều khiển từ
+// /control (nút Start/Reset và nút "Khối Last Pick" ở Cột 3).
 //
-// Nếu muốn dùng dải Last Pick (ván trước) làm 1 Browser Source riêng, gán ?view=lastpick.
+// Quy tắc hiển thị theo đúng 7 ảnh mẫu:
+// - Chưa bấm Start (hoặc vừa Reset): chỉ hiện màn hình chờ (tên đội to + tỉ số).
+// - Sau khi bấm Start: hiện Last Pick (G1-G6, có thể ẩn/hiện riêng) + khối Ban/Pick.
+// - Ô đang tới lượt mà CHƯA chọn tướng: tô màu nền theo đội (xanh/đỏ).
+// - Ô đang tới lượt mà ĐÃ chọn nhưng CHƯA khoá (chưa bấm Next): tô vàng (đang "nháy").
+// - Ô đã khoá (không còn là phase hiện tại nữa): hiện ảnh tướng thật (ban = xám).
+// - Thanh thời gian chỉ hiện dưới đội đang tới lượt, chạy từ mép ngoài vào giữa; khoá
+//   xong thì nhảy sang đội đối diện và chạy lại từ đầu.
 export default function OverlayPage() {
-  const router = useRouter();
-  const view = router.query.view || "all";
   const { state, loading, error } = useMatchState(1000);
   const { champions } = useChampions();
 
@@ -23,10 +24,7 @@ export default function OverlayPage() {
   const remaining = state ? computeRemainingSeconds(state.control.timer) : 0;
   const remainingPct = state ? Math.max(0, Math.min(100, (remaining / state.control.phaseSeconds) * 100)) : 0;
 
-  // Chỉ phát âm thanh ở overlay chính (Ban/Pick) — tránh phát trùng nếu bạn còn mở thêm
-  // 2 overlay Last Pick riêng (lastpick-a / lastpick-b) làm Browser Source khác trong OBS.
-  const audioEnabled = !["lastpick", "lastpick-a", "lastpick-b"].includes(view);
-  useDraftAudio(state, audioEnabled);
+  useDraftAudio(state, true);
 
   if (loading || (!state && !error)) return null;
 
@@ -35,79 +33,160 @@ export default function OverlayPage() {
   }
 
   const redSide = state.blueSide === "A" ? "B" : "A";
-
-  if (view === "lastpick") {
-    return (
-      <div className="min-h-screen bg-transparent text-white font-body p-3 flex items-start justify-between">
-        <LastPickCorner state={state} teamKey={state.blueSide} imageFor={imageFor} align="left" />
-        <LastPickCorner state={state} teamKey={redSide} imageFor={imageFor} align="right" />
-      </div>
-    );
-  }
-
-  if (view === "lastpick-a" || view === "lastpick-b") {
-    const teamKey = view === "lastpick-a" ? "A" : "B";
-    return (
-      <div className="min-h-screen bg-transparent text-white font-body p-3">
-        <TeamLastPickPanel state={state} teamKey={teamKey} imageFor={imageFor} />
-      </div>
-    );
-  }
+  const blue = state.teams[state.blueSide];
+  const red = state.teams[redSide];
 
   return (
-    <div className="min-h-screen bg-transparent text-white font-body flex items-end justify-center p-2">
+    <div className="min-h-screen bg-transparent text-white font-body">
       <Head>
         <title>AOV Ban Pick — Overlay</title>
       </Head>
-      <DraftHud state={state} imageFor={imageFor} currentPhase={currentPhase} remainingPct={remainingPct} redSide={redSide} />
+
+      {!state.control.draftStarted ? (
+        <IdleMatchPanel state={state} blue={blue} red={red} />
+      ) : (
+        <>
+          {state.control.showLastPick && (
+            <div className="flex items-start justify-between p-3">
+              <LastPickGrid state={state} teamKey={state.blueSide} imageFor={imageFor} side="blue" />
+              <LastPickGrid state={state} teamKey={redSide} imageFor={imageFor} side="red" />
+            </div>
+          )}
+          <div className="fixed bottom-0 left-0 right-0 flex justify-center pb-2">
+            <DraftHud
+              state={state}
+              blue={blue}
+              red={red}
+              imageFor={imageFor}
+              currentPhase={currentPhase}
+              remainingPct={remainingPct}
+              redSide={redSide}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------------------
-// Khối HUD chính: ban (trên) + pick + bảng trận đấu (dưới), gộp thành 1 dải gọn
+// Màn hình chờ (chưa Start / vừa Reset) — ảnh mẫu 1
 // ---------------------------------------------------------------------------------------
-const CARD_W = 92; // bề rộng 1 thẻ pick, dùng để căn hàng ban thẳng hàng phía trên
-const SIDE_W = CARD_W * 5;
-const CENTER_W = 260;
-
-function DraftHud({ state, imageFor, currentPhase, remainingPct, redSide }) {
-  const blue = state.teams[state.blueSide];
-  const red = state.teams[redSide];
-
+function IdleMatchPanel({ state, blue, red }) {
   return (
-    <div className="bg-black/70 rounded-md overflow-hidden border border-white/10">
-      {/* hàng trên: thanh thời gian chạy full chiều ngang (sát viền trái/phải, co dần vào giữa) */}
-      <div className="relative" style={{ height: 26 }}>
-        <div className="absolute left-0 right-0 bottom-0 h-[3px] bg-white/10 overflow-hidden">
-          <div
-            className="h-full mx-auto bg-arena-gold transition-all duration-300"
-            style={{ width: `${remainingPct}%` }}
-          />
+    <div className="fixed bottom-0 left-0 right-0 flex items-center justify-center gap-6 bg-black/70 px-8 py-5">
+      <span className="text-3xl font-display font-extrabold uppercase tracking-wide">{blue.name}</span>
+      <TeamBox team={blue} size={90} />
+      <div className="text-center px-4">
+        <div className="text-xl font-display font-bold text-white">{state.matchInfo.roundName}</div>
+        <div className="flex items-center gap-3 mt-1">
+          <span className="text-4xl font-display font-extrabold tabular-nums">{blue.score}</span>
+          <span className="text-sm text-white/50 font-display">vs</span>
+          <span className="text-4xl font-display font-extrabold tabular-nums">{red.score}</span>
         </div>
-        <div className="relative flex items-center h-full">
-          <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
+      </div>
+      <TeamBox team={red} size={90} />
+      <span className="text-3xl font-display font-extrabold uppercase tracking-wide">{red.name}</span>
+    </div>
+  );
+}
+
+function TeamBox({ team, size }) {
+  return (
+    <div className="bg-black/40 border border-white/15 overflow-hidden flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      {team.logo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={team.logo} alt="" className="w-full h-full object-cover" />
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Last Pick — lưới G1-G6, góc trên trái (xanh) / phải (đỏ)
+// ---------------------------------------------------------------------------------------
+function LastPickGrid({ state, teamKey, imageFor, side }) {
+  const rows = state.lastPicks[teamKey];
+  const reverse = side === "red";
+  return (
+    <div className="flex flex-col gap-1">
+      {Array.from({ length: 6 }).map((_, rowIdx) => {
+        const row = rows[rowIdx] || [null, null, null, null, null];
+        return (
+          <div key={rowIdx} className={`flex items-center gap-1 ${reverse ? "flex-row-reverse" : ""}`}>
+            <span className="text-sm font-display font-bold w-7 text-center">G{rowIdx + 1}</span>
+            {row.map((champ, i) => (
+              <div
+                key={i}
+                className={`w-8 h-8 bg-black/40 border overflow-hidden ${side === "blue" ? "border-arena-blue" : "border-arena-red"}`}
+              >
+                {champ && imageFor(champ) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Khối Ban/Pick chính, cố định ở dưới cùng
+// ---------------------------------------------------------------------------------------
+const BAN_W = 46;
+const BAN_H = 34;
+const CARD_W = 112;
+const CARD_H = 142;
+const SIDE_W = CARD_W * 5;
+const CENTER_W = 220;
+
+function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, redSide }) {
+  return (
+    <div className="bg-black/75 border border-white/10">
+      {/* hàng ban + thanh thời gian (chỉ hiện dưới đội đang tới lượt) */}
+      <div className="flex items-end" style={{ height: BAN_H + 6 }}>
+        <div style={{ width: SIDE_W }} className="flex flex-col gap-[2px]">
+          <div className="flex items-center gap-1 px-1">
             <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
           </div>
-          <div style={{ width: CENTER_W }} />
-          <div style={{ width: SIDE_W }} className="flex items-center justify-center gap-1.5">
+          <TimerBar show={currentPhase?.team === "blue"} remainingPct={remainingPct} anchor="end" />
+        </div>
+        <div style={{ width: CENTER_W }} />
+        <div style={{ width: SIDE_W }} className="flex flex-col gap-[2px]">
+          <div className="flex items-center gap-1 px-1 flex-row-reverse">
             <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
           </div>
+          <TimerBar show={currentPhase?.team === "red"} remainingPct={remainingPct} anchor="start" />
         </div>
       </div>
 
-      {/* hàng dưới: pick + bảng trận đấu */}
+      {/* hàng pick + bảng trận đấu */}
       <div className="flex items-stretch">
         <div style={{ width: SIDE_W }} className="flex">
-          <PickRow side="blue" state={state} team={blue} imageFor={imageFor} currentPhase={currentPhase} accent="red" />
+          <PickRow side="blue" state={state} team={blue} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
         <div style={{ width: CENTER_W }}>
-          <MatchPanel state={state} blue={blue} red={red} />
+          <CompactMatchPanel state={state} blue={blue} red={red} />
         </div>
         <div style={{ width: SIDE_W }} className="flex">
-          <PickRow side="red" state={state} team={red} imageFor={imageFor} currentPhase={currentPhase} accent="orange" reverse />
+          <PickRow side="red" state={state} team={red} imageFor={imageFor} currentPhase={currentPhase} reverse />
         </div>
       </div>
+    </div>
+  );
+}
+
+// Thanh thời gian: full chiều rộng của khối 1 đội, neo về phía TRONG (gần bảng trận đấu)
+// và co dần từ mép NGOÀI vào giữa khi hết giờ. anchor="end" (neo phải, dùng cho đội Xanh
+// bên trái) / anchor="start" (neo trái, dùng cho đội Đỏ bên phải).
+function TimerBar({ show, remainingPct, anchor }) {
+  if (!show) return <div style={{ height: 3 }} />;
+  return (
+    <div className={`flex ${anchor === "end" ? "justify-end" : "justify-start"}`} style={{ height: 3 }}>
+      <div className="h-full bg-arena-gold transition-all duration-300" style={{ width: `${remainingPct}%` }} />
     </div>
   );
 }
@@ -116,8 +195,9 @@ function BanRow({ side, state, imageFor, currentPhase }) {
   const bans = state.draft[side].bans;
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "ban" && currentPhase.slots?.includes(slot);
-  const activeBorder = side === "blue" ? "border-arena-blue" : "border-arena-red";
-  const activeBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
+  const teamBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
+  const teamBorder = side === "blue" ? "border-arena-blue" : "border-arena-red";
+
   return (
     <>
       {bans.map((champ, i) => {
@@ -125,11 +205,12 @@ function BanRow({ side, state, imageFor, currentPhase }) {
         return (
           <div
             key={i}
-            className={`w-5 h-5 border overflow-hidden ${active ? activeBorder : "border-white/20"} ${
-              active && !champ ? activeBg : "bg-black/60"
+            style={{ width: BAN_W, height: BAN_H }}
+            className={`border overflow-hidden ${teamBorder} ${
+              active && !champ ? teamBg : active && champ ? "bg-arena-gold" : "bg-black/50"
             }`}
           >
-            {champ && imageFor(champ) ? (
+            {champ && !active && imageFor(champ) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover grayscale" />
             ) : null}
@@ -140,40 +221,44 @@ function BanRow({ side, state, imageFor, currentPhase }) {
   );
 }
 
-const ACCENTS = {
-  red: "from-[#5a0d12] via-[#2a0509] to-black border-red-600",
-  orange: "from-[#5a2a08] via-[#2a1204] to-black border-orange-500"
-};
-
-function PickRow({ side, state, team, imageFor, currentPhase, accent, reverse }) {
+function PickRow({ side, state, team, imageFor, currentPhase, reverse }) {
   const picks = state.draft[side].picks;
   const isActive = (slot) =>
     currentPhase && currentPhase.team === side && currentPhase.type === "pick" && currentPhase.slots?.includes(slot);
-  const activeRing = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
-  const activeBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
+  const teamBg = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
+  const teamBorder = side === "blue" ? "border-arena-blue" : "border-arena-red";
 
   return (
     <div className={`flex ${reverse ? "flex-row-reverse" : ""}`}>
       {picks.map((champ, i) => {
         const nickname = team.lineup[i] || "";
         const active = isActive(i);
+        const locked = champ && !active;
+        const previewing = champ && active;
         return (
           <div
             key={i}
-            style={{ width: CARD_W, height: 110 }}
-            className={`relative overflow-hidden ${
-              active && !champ ? activeBg : `bg-gradient-to-b ${ACCENTS[accent]}`
-            } border-b-[3px] ${active ? `ring-2 ${activeRing}` : ""}`}
+            style={{ width: CARD_W, height: CARD_H }}
+            className={`relative border overflow-hidden ${previewing ? "border-arena-gold" : teamBorder}`}
           >
-            {champ && imageFor(champ) ? (
+            {/* nền/màu trạng thái */}
+            <div
+              className={`absolute inset-0 ${
+                active && !champ ? teamBg : previewing ? "bg-arena-gold" : "bg-black/40"
+              }`}
+            />
+            {/* ảnh tướng thật — chỉ hiện khi đã khoá (không active nữa) */}
+            {locked && imageFor(champ) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={imageFor(champ)} alt={champ} className="absolute inset-0 w-full h-full object-cover" />
             ) : null}
-            <div className="absolute bottom-0 left-0 right-0 bg-black/55 py-1 text-center">
-              <span className="text-[11px] font-display font-bold uppercase tracking-wide truncate px-0.5 block">
-                {nickname}
-              </span>
-            </div>
+            {locked && (
+              <div className="absolute bottom-0 left-0 right-0 bg-black/55 py-1 text-center">
+                <span className="text-[11px] font-display font-bold uppercase tracking-wide truncate px-0.5 block">
+                  {nickname}
+                </span>
+              </div>
+            )}
           </div>
         );
       })}
@@ -181,100 +266,20 @@ function PickRow({ side, state, team, imageFor, currentPhase, accent, reverse })
   );
 }
 
-function MatchPanel({ state, blue, red }) {
+function CompactMatchPanel({ state, blue, red }) {
   return (
     <div className="h-full flex flex-col items-center justify-center bg-black/40 px-2 py-1 gap-1">
       <div className="text-arena-gold font-display font-bold text-base tracking-wide uppercase">
         {state.matchInfo.roundName}
       </div>
       <div className="flex items-center gap-3">
-        <TeamLogo team={blue} />
+        <TeamBox team={blue} size={36} />
         <span className="text-[10px] text-white/50 font-display">VS</span>
-        <TeamLogo team={red} />
+        <TeamBox team={red} size={36} />
       </div>
-      <div className="flex items-center gap-3 font-display">
-        <span className="text-xl font-bold tabular-nums">{blue.score}</span>
-        <span className="text-[11px] text-white/50">{state.matchInfo.bo}</span>
-        <span className="text-xl font-bold tabular-nums">{red.score}</span>
-      </div>
-    </div>
-  );
-}
-
-function TeamLogo({ team }) {
-  return (
-    <div className="w-9 h-9 rounded-full bg-black/40 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
-      {team.logo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={team.logo} alt="" className="w-full h-full object-cover" />
-      ) : (
-        <span className="text-[7px] text-white/40">LOGO</span>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------------------
-// Overlay riêng cho Last Pick của 1 đội (Team A hoặc Team B) — đồng bộ trực tiếp với
-// mục "2. Last Pick" ở trang /control, hiện đầy đủ TẤT CẢ các ván đã ghi nhận.
-// Dùng riêng biệt: /overlay?view=lastpick-a  và  /overlay?view=lastpick-b
-// ---------------------------------------------------------------------------------------
-function TeamLastPickPanel({ state, teamKey, imageFor }) {
-  const team = state.teams[teamKey];
-  const rows = state.lastPicks[teamKey];
-
-  return (
-    <div className="inline-flex flex-col gap-1.5 bg-black/70 border border-white/10 rounded-md px-3 py-2">
-      <div className="flex items-center gap-2 pb-1 border-b border-white/10">
-        <div className="w-6 h-6 rounded-full bg-black/40 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
-          {team.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={team.logo} alt="" className="w-full h-full object-cover" />
-          ) : null}
-        </div>
-        <span className="text-sm font-display font-bold uppercase tracking-wide">{team.name}</span>
-        <span className="text-[10px] text-white/40 ml-auto">Last Pick</span>
-      </div>
-      {rows.map((row, rowIdx) => (
-        <div key={rowIdx} className="flex items-center gap-2">
-          <span className="text-[10px] text-white/50 w-10 shrink-0">Ván {rowIdx + 1}</span>
-          <div className="flex gap-1">
-            {row.map((champ, i) => (
-              <div key={i} className="w-8 h-8 bg-black/50 border border-white/15 overflow-hidden flex items-center justify-center">
-                {champ && imageFor(champ) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------------------
-// Dải Last Pick riêng (chỉ hiện khi gán ?view=lastpick cho 1 Browser Source khác)
-// ---------------------------------------------------------------------------------------
-function LastPickCorner({ state, teamKey, imageFor, align }) {
-  const rows = state.lastPicks[teamKey];
-  const lastRow = rows[rows.length - 1] || [];
-  const reverse = align === "right";
-  return (
-    <div className={`flex items-center gap-1 ${reverse ? "flex-row-reverse" : ""}`}>
-      <div className="bg-arena-gold text-black text-[11px] font-display font-bold px-1.5 py-0.5 rounded-sm">
-        G{state.matchInfo.gameNumber}
-      </div>
-      <div className={`flex gap-0.5 ${reverse ? "flex-row-reverse" : ""}`}>
-        {lastRow.map((champ, i) => (
-          <div key={i} className="w-7 h-7 bg-black/60 border border-white/20 overflow-hidden flex items-center justify-center">
-            {champ && imageFor(champ) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
-            ) : null}
-          </div>
-        ))}
+      <div className="flex items-center gap-4 font-display">
+        <span className="text-2xl font-bold tabular-nums">{blue.score}</span>
+        <span className="text-2xl font-bold tabular-nums">{red.score}</span>
       </div>
     </div>
   );

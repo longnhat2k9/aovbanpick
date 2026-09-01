@@ -62,17 +62,15 @@ git push -u origin main
 ## 5. Gán vào OBS
 
 Trong OBS: **Sources → + → Browser Source**
-- URL: `https://ten-du-an.vercel.app/overlay`
+- URL: `https://ten-du-an.vercel.app/overlay` (chỉ 1 link DUY NHẤT — không còn các link `?view=...` riêng lẻ nữa, mọi thứ gộp vào 1 trang)
 - Width/Height: tuỳ layout stream của bạn (gợi ý 1920x1080)
 - Tick **"Shutdown source when not visible"**: KHÔNG tick (để tránh mất đồng bộ khi chuyển scene)
 - Nền trang overlay đã để trong suốt sẵn.
 
-Bạn có thể tách overlay thành nhiều Browser Source riêng biệt (đặt vị trí khác nhau trên
-canvas OBS) bằng query param `?view=`:
-- `/overlay` (không query) hoặc `?view=all` — khối Ban/Pick + bảng trận đấu chính (như ảnh mẫu)
-- `/overlay?view=lastpick-a` — Last Pick RIÊNG của Team A, đồng bộ trực tiếp mục "2. Last Pick" ở /control
-- `/overlay?view=lastpick-b` — Last Pick RIÊNG của Team B
-- `/overlay?view=lastpick` — Last Pick gọn 2 góc (cả 2 đội cùng khung, chỉ ván gần nhất)
+Trang overlay tự chuyển giao diện theo trạng thái ở `/control`:
+- Chưa bấm Start (hoặc vừa Reset): chỉ hiện màn hình chờ (tên đội to + tỉ số).
+- Sau khi bấm Start: hiện khối Ban/Pick + Last Pick (G1-G6).
+- Muốn ẩn/hiện riêng khối Last Pick mà không ảnh hưởng Ban/Pick: dùng nút "Khối Last Pick" ở Cột 3 trong `/control`.
 
 ## 6. Những điều cần biết khi dùng
 

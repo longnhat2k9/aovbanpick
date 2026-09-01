@@ -134,7 +134,8 @@ export default function ControlPage() {
     patch({
       control: {
         timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
-        bgMusicPlaying: true
+        bgMusicPlaying: true,
+        draftStarted: true
       }
     });
   };
@@ -155,7 +156,8 @@ export default function ControlPage() {
         ...state.control,
         currentPhaseIndex: 0,
         timer: { remainingSeconds: state.control.phaseSeconds, running: false, lastStartedAt: null },
-        bgMusicPlaying: false
+        bgMusicPlaying: false,
+        draftStarted: false
       }
     });
     setSwapSelection(null);
@@ -437,6 +439,19 @@ export default function ControlPage() {
                 </button>
               </div>
             </div>
+            <div>
+              <div className="text-[11px] text-gray-400 mb-1">Khối Last Pick (G1-G6) trên overlay</div>
+              <button
+                onClick={() => patch({ control: { showLastPick: !state.control.showLastPick } })}
+                className={`text-xs px-3 py-1.5 rounded border w-full ${
+                  state.control.showLastPick
+                    ? "border-arena-gold text-arena-gold bg-arena-gold/10"
+                    : "border-arena-line text-gray-400 hover:bg-arena-panel2"
+                }`}
+              >
+                {state.control.showLastPick ? "Đang HIỆN — bấm để ẨN" : "Đang ẨN — bấm để HIỆN"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -678,8 +693,11 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
         <Side side="red" />
       </div>
       <p className="text-xs text-gray-500 max-w-xl">
-        Ô viền vàng = phase đang diễn ra hiện tại (theo Cột 3 ở Control). Bạn có thể bấm vào bất kỳ ô nào,
-        bất cứ lúc nào, để gán/đổi tướng — không bắt buộc phải đúng lượt.
+        Ô viền màu (xanh/đỏ) = phase đang diễn ra hiện tại. Trên overlay OBS, ô này sẽ hiện
+        tướng dạng "đang nháy" (tô vàng, ẩn hình thật) cho tới khi bạn bấm <strong>Next</strong> —
+        lúc đó overlay mới hiện ảnh tướng thật và thanh giờ nhảy sang đội đối diện. Ở đây (trang
+        điều khiển) bạn luôn thấy đầy đủ tên/ảnh tướng đã chọn để dễ kiểm tra, và có thể bấm vào
+        bất kỳ ô nào, bất cứ lúc nào để đổi ý trước khi bấm Next.
       </p>
     </div>
   );
