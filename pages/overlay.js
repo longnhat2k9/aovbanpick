@@ -106,29 +106,29 @@ function TeamBox({ team, size }) {
 // Last Pick — lưới G1-G6, góc trên trái (xanh) / phải (đỏ)
 // ---------------------------------------------------------------------------------------
 function LastPickGrid({ state, teamKey, imageFor, side }) {
-  const rows = state.lastPicks[teamKey];
+  const rows = (state.lastPicks[teamKey] || [])
+    .map((row, i) => ({ row, gameNo: i + 1 }))
+    .filter((r) => r.row.some(Boolean));
   const reverse = side === "red";
+  if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      {Array.from({ length: 6 }).map((_, rowIdx) => {
-        const row = rows[rowIdx] || [null, null, null, null, null];
-        return (
-          <div key={rowIdx} className={`flex items-center gap-1 ${reverse ? "flex-row-reverse" : ""}`}>
-            <span className="text-sm font-display font-bold w-7 text-center">G{rowIdx + 1}</span>
-            {row.map((champ, i) => (
-              <div
-                key={i}
-                className={`w-8 h-8 bg-black/40 border overflow-hidden ${side === "blue" ? "border-arena-blue" : "border-arena-red"}`}
-              >
-                {champ && imageFor(champ) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
-                ) : null}
-              </div>
-            ))}
-          </div>
-        );
-      })}
+      {rows.map(({ row, gameNo }) => (
+        <div key={gameNo} className={`flex items-center gap-1 ${reverse ? "flex-row-reverse" : ""}`}>
+          <span className="text-sm font-display font-bold w-7 text-center">G{gameNo}</span>
+          {row.map((champ, i) => (
+            <div
+              key={i}
+              className={`w-8 h-8 bg-black/40 border overflow-hidden ${side === "blue" ? "border-arena-blue" : "border-arena-red"}`}
+            >
+              {champ && imageFor(champ) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageFor(champ)} alt={champ} className="w-full h-full object-cover" />
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -136,10 +136,10 @@ function LastPickGrid({ state, teamKey, imageFor, side }) {
 // ---------------------------------------------------------------------------------------
 // Khối Ban/Pick chính, cố định ở dưới cùng
 // ---------------------------------------------------------------------------------------
-const BAN_W = 46;
-const BAN_H = 34;
+const BAN_W = 40;
+const BAN_H = 40;
 const CARD_W = 112;
-const CARD_H = 142;
+const CARD_H = 112;
 const SIDE_W = CARD_W * 5;
 const CENTER_W = 220;
 
