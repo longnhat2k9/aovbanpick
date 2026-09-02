@@ -130,23 +130,16 @@ export default function ControlPage() {
   };
 
   // ---------- Cột 2: nút điều khiển ----------
-  // Phải khớp với TRANSITION_MS ở overlay.js (thời lượng animation mờ dần + trượt lên).
-  const INTRO_ANIMATION_MS = 700;
   const doStart = () => {
-    const phaseSeconds = state.control.phaseSeconds;
-    // Bật draftStarted + nhạc nền ngay, nhưng CHƯA chạy đồng hồ đếm giờ thật — để overlay
-    // kịp chạy xong animation (tên đội mờ đi -> pick trượt lên -> vạch giờ kẻ ra -> ban trồi
-    // lên) rồi mới bắt đầu tính giờ, tránh mất thời gian thật trong lúc đang animate.
+    // Chạy đồng hồ ngay lập tức khi bấm Start — không chờ animation gì cả. Chỉ có nút Stop
+    // mới làm thanh thời gian dừng lại.
     patch({
       control: {
-        timer: { remainingSeconds: phaseSeconds, running: false, lastStartedAt: null },
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
         bgMusicPlaying: true,
         draftStarted: true
       }
     });
-    setTimeout(() => {
-      patch({ control: { timer: { remainingSeconds: phaseSeconds, running: true, lastStartedAt: Date.now() } } });
-    }, INTRO_ANIMATION_MS);
   };
   const doStop = () => {
     const remaining = computeRemainingSeconds(state.control.timer);
