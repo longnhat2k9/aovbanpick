@@ -4,33 +4,31 @@ import { useMatchState, useChampions, computeRemainingSeconds, useDraftAudio } f
 
 // MỘT trang overlay DUY NHẤT — dán link này vào OBS Browser Source.
 //
-// Chuỗi hiệu ứng khi bấm Start (điều khiển bởi introStage, xem STAGE_TIMELINE bên dưới):
-//   idle -> names-out -> cards-up -> timer-draw -> bans-up -> ready
-// 1) Tên đội (chữ to 2 bên) mờ dần biến mất.
-// 2) Các ô pick trượt mượt từ dưới lên vị trí cuối; đồng thời logo/điểm/tên vòng đấu
-//    chuyển mờ dần từ vị trí to (màn chờ) sang đúng vị trí/kích thước cuối trong khối HUD.
-// 3) Vạch trắng của thanh thời gian kẻ dần từ giữa ra 2 mép.
-// 4) Các ô ban trồi lên mượt từ chính vạch trắng đó.
-// 5) Toàn bộ layout đã vào vị trí -> đồng hồ mới thật sự bắt đầu đếm (server-side, được
-//    /control hẹn giờ bắt đầu trễ đúng bằng tổng thời lượng animation này).
-// Nếu overlay được load/refresh giữa lúc draft đã chạy sẵn thì vào thẳng "ready", không
-// replay lại animation.
-const STAGE_TIMELINE = [
-  { stage: "names-out", at: 0 },
-  { stage: "cards-up", at: 400 },
-  { stage: "timer-draw", at: 1100 },
-  { stage: "bans-up", at: 1600 },
-  { stage: "ready", at: 2000 }
-];
-const STAGE_ORDER = ["idle", "names-out", "cards-up", "timer-draw", "bans-up", "ready"];
+// Khi bấm Start: TOÀN BỘ layout Ban/Pick trượt mượt từ dưới lên, ĐỒNG THỜI toàn bộ màn
+// hình chờ mờ dần biến mất — cả 2 chạy cùng lúc trong TRANSITION_MS, dùng CSS transition
+// (không phải đổi state 1 phát là nhảy lên luôn) nên mượt liên tục.
+// Đồng hồ đếm giờ thật chỉ bắt đầu chạy SAU khi animation này xong (được /control hẹn giờ
+// trễ đúng bằng TRANSITION_MS, xem INTRO_ANIMATION_MS ở control.js).
+// Nếu overlay được load/refresh giữa lúc draft đã chạy sẵn thì vào thẳng trạng thái cuối,
+// không replay lại animation.
+const TRANSITION_MS = 700;
+
+// Bề ngang cố định của toàn bộ khối Ban/Pick — dùng chung để màn hình chờ có bề ngang
+// bằng đúng khối này (không trải dài hết màn hình) và để khối HUD chính canh giữa.
+const BAN_W = 40;
+const CARD_W = 112;
+const SIDE_W = CARD_W * 5;
+const CENTER_W = 240;
+const HUD_WIDTH = SIDE_W * 2 + CENTER_W;
 
 export default function OverlayPage() {
   const { state, loading, error } = useMatchState(1000);
   const { champions } = useChampions();
   const [, forceTick] = useState(0);
-  const [introStage, setIntroStage] = useState("idle");
+  const [hudEntered, setHudEntered] = useState(false); // trigger trượt HUD lên (rAF, gần như ngay lập tức)
+  const [idleVisible, setIdleVisible] = useState(true); // giữ màn chờ mount đủ TRANSITION_MS để mờ dần trọn vẹn
   const prevDraftStartedRef = useRef(null);
-  const timeoutsRef = useRef([]);
+  const idleTimeoutRef = useRef(null);
 
   const imageFor = (name) => champions.find((c) => c.name === name)?.image_url || null;
 
@@ -44,32 +42,29 @@ export default function OverlayPage() {
     return () => clearInterval(id);
   }, [state?.control?.timer?.running]);
 
-  // Điều phối chuỗi animation theo thời điểm draftStarted đổi từ false -> true.
+  // Theo dõi thời điểm draftStarted đổi false -> true để kích hoạt animation chuyển cảnh:
+  // HUD bắt đầu trượt lên ngay (hudEntered=true qua rAF), còn màn chờ vẫn giữ mount đủ
+  // TRANSITION_MS để hiệu ứng mờ dần của nó chạy trọn vẹn rồi mới gỡ khỏi DOM.
   useEffect(() => {
     if (!state) return;
     const started = state.control.draftStarted;
     const prev = prevDraftStartedRef.current;
 
-    const clearPending = () => {
-      timeoutsRef.current.forEach(clearTimeout);
-      timeoutsRef.current = [];
-    };
-
     if (prev === null) {
       // Lần đầu nhận state (vừa load/refresh trang) — vào thẳng trạng thái tương ứng,
       // không replay animation nếu draft đã đang chạy sẵn từ trước.
-      setIntroStage(started ? "ready" : "idle");
+      setHudEntered(started);
+      setIdleVisible(!started);
     } else if (!prev && started) {
-      clearPending();
-      STAGE_TIMELINE.forEach(({ stage, at }) => {
-        timeoutsRef.current.push(setTimeout(() => setIntroStage(stage), at));
-      });
+      if (idleTimeoutRef.current) clearTimeout(idleTimeoutRef.current);
+      requestAnimationFrame(() => setHudEntered(true));
+      idleTimeoutRef.current = setTimeout(() => setIdleVisible(false), TRANSITION_MS);
     } else if (prev && !started) {
-      clearPending();
-      setIntroStage("idle");
+      if (idleTimeoutRef.current) clearTimeout(idleTimeoutRef.current);
+      setHudEntered(false);
+      setIdleVisible(true);
     }
     prevDraftStartedRef.current = started;
-    return clearPending;
   }, [state?.control?.draftStarted]);
 
   const remaining = state ? computeRemainingSeconds(state.control.timer) : 0;
@@ -86,7 +81,8 @@ export default function OverlayPage() {
   const redSide = state.blueSide === "A" ? "B" : "A";
   const blue = state.teams[state.blueSide];
   const red = state.teams[redSide];
-  const st = STAGE_ORDER.indexOf(introStage);
+  // draftStarted=false ngay từ đầu (chưa từng bấm Start) -> không cần render HUD/last-pick gì cả.
+  const showMainLayout = state.control.draftStarted;
 
   return (
     <div className="min-h-screen bg-transparent text-white font-body">
@@ -100,11 +96,10 @@ export default function OverlayPage() {
         }
       `}</style>
 
-      {/* màn hình chờ — hiện xuyên suốt idle/names-out, mờ dần biến mất trong cards-up */}
-      {st <= 2 && <IdleMatchPanel state={state} blue={blue} red={red} namesVisible={st === 0} fadeOut={st === 2} />}
+      {/* màn hình chờ — mờ dần biến mất ngay khi bắt đầu trượt lên, gỡ khỏi DOM sau khi mờ xong */}
+      {idleVisible && <IdleMatchPanel state={state} blue={blue} red={red} fadeOut={showMainLayout} />}
 
-      {/* khối chính — mount từ cards-up trở đi */}
-      {st >= 2 && (
+      {showMainLayout && (
         <>
           {state.control.showLastPick && (
             <div className="flex items-start justify-between p-3">
@@ -113,17 +108,22 @@ export default function OverlayPage() {
             </div>
           )}
           <div className="fixed bottom-0 left-0 right-0 flex justify-center pb-2">
-            <DraftHud
-              state={state}
-              blue={blue}
-              red={red}
-              imageFor={imageFor}
-              currentPhase={currentPhase}
-              remainingPct={remainingPct}
-              cardsUp={st >= 2}
-              timerDrawn={st >= 3}
-              bansUp={st >= 4}
-            />
+            <div
+              style={{
+                opacity: hudEntered ? 1 : 0,
+                transform: hudEntered ? "translateY(0)" : "translateY(140px)",
+                transition: `opacity ${TRANSITION_MS}ms ease-out, transform ${TRANSITION_MS}ms ease-out`
+              }}
+            >
+              <DraftHud
+                state={state}
+                blue={blue}
+                red={red}
+                imageFor={imageFor}
+                currentPhase={currentPhase}
+                remainingPct={remainingPct}
+              />
+            </div>
           </div>
         </>
       )}
@@ -132,23 +132,23 @@ export default function OverlayPage() {
 }
 
 // ---------------------------------------------------------------------------------------
-// Màn hình chờ (chưa Start / vừa Reset) — căn giữa chính xác bằng lưới 3 cột (1fr auto 1fr)
-// nên khối điểm số/tên vòng đấu luôn nằm đúng giữa màn hình bất kể tên 2 đội dài ngắn khác
-// nhau. namesVisible=false / fadeOut=true dùng khi đang chạy animation lúc bấm Start.
+// Màn hình chờ (chưa Start / vừa Reset) — bề ngang cố định bằng đúng bề ngang khối Ban/Pick
+// (HUD_WIDTH), canh giữa màn hình bằng lưới 3 cột (1fr auto 1fr) nên khối điểm số/tên vòng
+// đấu luôn nằm đúng giữa, không lệch theo độ dài tên 2 đội. fadeOut=true khi bấm Start.
 // ---------------------------------------------------------------------------------------
-function IdleMatchPanel({ state, blue, red, namesVisible, fadeOut }) {
+function IdleMatchPanel({ state, blue, red, fadeOut }) {
   return (
     <div
-      className="fixed bottom-0 left-0 right-0 grid grid-cols-[1fr_auto_1fr] items-center bg-black/70 px-8 py-5 transition-opacity duration-300 ease-out"
-      style={{ opacity: fadeOut ? 0 : 1 }}
+      className="fixed bottom-0 left-1/2 grid grid-cols-[1fr_auto_1fr] items-center bg-black/70 px-8 py-5 transition-opacity ease-out"
+      style={{
+        width: HUD_WIDTH,
+        transform: "translateX(-50%)",
+        opacity: fadeOut ? 0 : 1,
+        transitionDuration: `${TRANSITION_MS}ms`
+      }}
     >
       <div className="flex items-center justify-end gap-4">
-        <span
-          className="text-3xl font-display font-extrabold uppercase tracking-wide transition-opacity duration-[400ms] ease-out"
-          style={{ opacity: namesVisible ? 1 : 0 }}
-        >
-          {blue.name}
-        </span>
+        <span className="text-3xl font-display font-extrabold uppercase tracking-wide">{blue.name}</span>
         <TeamBox team={blue} size={90} />
       </div>
       <div className="text-center px-6">
@@ -161,12 +161,7 @@ function IdleMatchPanel({ state, blue, red, namesVisible, fadeOut }) {
       </div>
       <div className="flex items-center justify-start gap-4">
         <TeamBox team={red} size={90} />
-        <span
-          className="text-3xl font-display font-extrabold uppercase tracking-wide transition-opacity duration-[400ms] ease-out"
-          style={{ opacity: namesVisible ? 1 : 0 }}
-        >
-          {red.name}
-        </span>
+        <span className="text-3xl font-display font-extrabold uppercase tracking-wide">{red.name}</span>
       </div>
     </div>
   );
@@ -220,62 +215,32 @@ function LastPickGrid({ state, teamKey, imageFor, side }) {
 // ---------------------------------------------------------------------------------------
 // Khối Ban/Pick chính, cố định ở dưới cùng
 // ---------------------------------------------------------------------------------------
-const BAN_W = 40;
 const BAN_H = 40;
-const CARD_W = 112;
 const CARD_H = 112;
-const SIDE_W = CARD_W * 5;
-const CENTER_W = 240;
 
-function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, cardsUp, timerDrawn, bansUp }) {
+function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct }) {
   return (
     <div className="bg-black/75 border border-white/10">
-      {/* hàng ban — tên vòng đấu nằm cùng hàng, ở giữa; các ô ban trồi lên mượt từ vạch trắng */}
+      {/* hàng ban — tên vòng đấu nằm cùng hàng, ở giữa */}
       <div className="flex items-center" style={{ height: BAN_H + 6 }}>
-        <div
-          style={{
-            width: SIDE_W,
-            opacity: bansUp ? 1 : 0,
-            transform: bansUp ? "translateY(0)" : "translateY(10px)",
-            transition: "opacity 400ms ease-out, transform 400ms ease-out"
-          }}
-          className="flex items-center gap-1 px-1"
-        >
+        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1">
           <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
-        <div
-          style={{ width: CENTER_W, opacity: cardsUp ? 1 : 0, transition: "opacity 500ms ease-out" }}
-          className="flex items-center justify-center px-2"
-        >
+        <div style={{ width: CENTER_W }} className="flex items-center justify-center px-2">
           <span className="text-arena-gold font-display font-bold text-sm tracking-wide uppercase truncate">
             {state.matchInfo.roundName}
           </span>
         </div>
-        <div
-          style={{
-            width: SIDE_W,
-            opacity: bansUp ? 1 : 0,
-            transform: bansUp ? "translateY(0)" : "translateY(10px)",
-            transition: "opacity 400ms ease-out, transform 400ms ease-out"
-          }}
-          className="flex items-center gap-1 px-1 flex-row-reverse"
-        >
+        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1 flex-row-reverse">
           <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
       </div>
 
-      {/* thanh thời gian: vạch trắng kẻ dần từ giữa ra 2 mép, xong mới tới lượt ô ban trồi lên */}
-      <CenterOutTimerBar remainingPct={remainingPct} drawn={timerDrawn} />
+      {/* thanh thời gian: vạch trắng full chiều ngang, đè lên là thanh xanh chạy từ giữa ra 2 mép */}
+      <CenterOutTimerBar remainingPct={remainingPct} />
 
-      {/* hàng pick + bảng trận đấu — trượt mượt từ dưới lên */}
-      <div
-        className="flex items-stretch"
-        style={{
-          opacity: cardsUp ? 1 : 0,
-          transform: cardsUp ? "translateY(0)" : "translateY(60px)",
-          transition: "opacity 700ms ease-out, transform 700ms ease-out"
-        }}
-      >
+      {/* hàng pick + bảng trận đấu */}
+      <div className="flex items-stretch">
         <div style={{ width: SIDE_W }} className="flex">
           <PickRow side="blue" state={state} team={blue} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
@@ -290,24 +255,15 @@ function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, card
   );
 }
 
-// 1 đường trắng chạy hết chiều ngang toàn khối (cả 2 bên), tự kẻ dần từ chính giữa ra 2 mép
-// khi drawn=false->true (dùng CSS transition trên width nên mượt, không giật). Sau khi kẻ
-// xong, đè lên trên là 1 thanh xanh lớn dần từ chính giữa ra 2 mép theo thời gian còn lại —
-// áp dụng cho MỌI phase, kể cả swap. Thanh xanh KHÔNG dùng transition (dễ giật khi cập nhật
-// không đều) — overlay tự tick mỗi 60ms nên width đã tự mượt theo từng khung hình.
-function CenterOutTimerBar({ remainingPct, drawn }) {
+// 1 đường trắng chạy hết chiều ngang toàn khối (cả 2 bên), đè lên trên là 1 thanh xanh lớn
+// dần từ chính giữa ra 2 mép theo thời gian trôi qua — áp dụng cho MỌI phase, kể cả swap.
+// Thanh xanh KHÔNG dùng CSS transition (dễ giật khi cập nhật không đều) — overlay tự tick
+// mỗi 60ms nên width đã tự mượt theo từng khung hình.
+function CenterOutTimerBar({ remainingPct }) {
   const elapsedPct = 100 - remainingPct;
-  const trackPct = drawn ? 100 : 0;
   return (
     <div className="relative w-full" style={{ height: 4 }}>
-      <div
-        className="absolute top-0 h-full bg-white/80"
-        style={{
-          left: `${50 - trackPct / 2}%`,
-          width: `${trackPct}%`,
-          transition: "left 500ms ease-out, width 500ms ease-out"
-        }}
-      />
+      <div className="absolute inset-0 bg-white/80" />
       <div
         className="absolute top-0 h-full bg-arena-blue"
         style={{ left: `${50 - elapsedPct / 2}%`, width: `${elapsedPct}%` }}

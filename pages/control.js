@@ -130,8 +130,8 @@ export default function ControlPage() {
   };
 
   // ---------- Cột 2: nút điều khiển ----------
-  // Phải khớp với tổng thời lượng animation intro ở overlay.js (STAGE_TIMELINE, mốc "ready").
-  const INTRO_ANIMATION_MS = 2000;
+  // Phải khớp với TRANSITION_MS ở overlay.js (thời lượng animation mờ dần + trượt lên).
+  const INTRO_ANIMATION_MS = 700;
   const doStart = () => {
     const phaseSeconds = state.control.phaseSeconds;
     // Bật draftStarted + nhạc nền ngay, nhưng CHƯA chạy đồng hồ đếm giờ thật — để overlay
