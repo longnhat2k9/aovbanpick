@@ -14,7 +14,7 @@ const TABS = [
 ];
 
 export default function ControlPage() {
-  const { state, save, patch, loading, error } = useMatchState(1000);
+  const { state, save, patch, loading, error, getServerNow } = useMatchState(1000);
   const { champions, refresh: refreshChampions } = useChampions();
   const [activeTab, setActiveTab] = useState("info");
   const [picker, setPicker] = useState(null); // { onPick(name), disabledNames }
@@ -135,19 +135,19 @@ export default function ControlPage() {
     // mới làm thanh thời gian dừng lại.
     patch({
       control: {
-        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: getServerNow() },
         bgMusicPlaying: true,
         draftStarted: true
       }
     });
   };
   const doStop = () => {
-    const remaining = computeRemainingSeconds(state.control.timer);
+    const remaining = computeRemainingSeconds(state.control.timer, getServerNow());
     patch({ control: { timer: { remainingSeconds: remaining, running: false, lastStartedAt: null } } });
   };
   const doContinue = () => {
     if (state.control.timer.running) return;
-    patch({ control: { timer: { ...state.control.timer, running: true, lastStartedAt: Date.now() } } });
+    patch({ control: { timer: { ...state.control.timer, running: true, lastStartedAt: getServerNow() } } });
   };
   const doReset = () => {
     const emptySide = () => ({ bans: [null, null, null, null], picks: [null, null, null, null, null] });
@@ -170,7 +170,7 @@ export default function ControlPage() {
     patch({
       control: {
         currentPhaseIndex: nextIndex,
-        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: Date.now() },
+        timer: { remainingSeconds: state.control.phaseSeconds, running: true, lastStartedAt: getServerNow() },
         soundEvent: soundEventFor(finishedPhase, state.control.soundEvent)
       }
     });
@@ -187,7 +187,7 @@ export default function ControlPage() {
     setSwapSelection(null);
   };
 
-  const remaining = Math.ceil(computeRemainingSeconds(state.control.timer));
+  const remaining = Math.ceil(computeRemainingSeconds(state.control.timer, getServerNow()));
 
   const openPickerFor = (opts) => setPicker(opts);
 

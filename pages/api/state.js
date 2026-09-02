@@ -42,7 +42,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const data = await getOrCreateState();
-      return res.status(200).json({ data });
+      return res.status(200).json({ data, serverTime: Date.now() });
     }
 
     if (req.method === "POST") {
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
         VALUES (1, ${JSON.stringify(normalized)}::jsonb, now())
         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
       `;
-      return res.status(200).json({ data: normalized });
+      return res.status(200).json({ data: normalized, serverTime: Date.now() });
     }
 
     if (req.method === "PATCH") {
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
         VALUES (1, ${JSON.stringify(merged)}::jsonb, now())
         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
       `;
-      return res.status(200).json({ data: merged });
+      return res.status(200).json({ data: merged, serverTime: Date.now() });
     }
 
     res.setHeader("Allow", ["GET", "POST", "PATCH"]);

@@ -22,7 +22,7 @@ const CENTER_W = 240;
 const HUD_WIDTH = SIDE_W * 2 + CENTER_W;
 
 export default function OverlayPage() {
-  const { state, loading, error } = useMatchState(250);
+  const { state, loading, error, getServerNow } = useMatchState(250);
   const { champions } = useChampions();
   const [, forceTick] = useState(0);
   const [hudEntered, setHudEntered] = useState(false); // trigger trượt HUD lên (rAF, gần như ngay lập tức)
@@ -67,7 +67,7 @@ export default function OverlayPage() {
     prevDraftStartedRef.current = started;
   }, [state?.control?.draftStarted]);
 
-  const remaining = state ? computeRemainingSeconds(state.control.timer) : 0;
+  const remaining = state ? computeRemainingSeconds(state.control.timer, getServerNow()) : 0;
   const remainingPct = state ? Math.max(0, Math.min(100, (remaining / state.control.phaseSeconds) * 100)) : 0;
 
   useDraftAudio(state, true);
