@@ -6,17 +6,16 @@ import ChampionPicker from "../components/ChampionPicker";
 import ChampionAvatar from "../components/ChampionAvatar";
 
 const TABS = [
-  { key: "info", label: "1. Thông tin trận đấu" },
-  { key: "lastpick", label: "2. Last Pick" },
-  { key: "draft", label: "3. Draft" },
-  { key: "champions", label: "4. Quản lý tướng" },
-  { key: "audio", label: "5. Âm thanh" }
+  { key: "info", label: "1. Thông tin đội tuyển" },
+  { key: "live", label: "2. Draft & Điều khiển" },
+  { key: "champions", label: "3. Quản lý tướng" },
+  { key: "audio", label: "4. Âm thanh" }
 ];
 
 export default function ControlPage() {
   const { state, save, patch, loading, error, getServerNow } = useMatchState(1000);
   const { champions, refresh: refreshChampions } = useChampions();
-  const [activeTab, setActiveTab] = useState("info");
+  const [activeTab, setActiveTab] = useState("live");
   const [picker, setPicker] = useState(null); // { onPick(name), disabledNames }
   const [tick, setTick] = useState(0);
   const [overlayUrl, setOverlayUrl] = useState("");
@@ -258,7 +257,6 @@ export default function ControlPage() {
         <title>AOV Ban Pick — Control</title>
       </Head>
 
-      {/* ---------- vùng cuộn phía trên: Phần 1-4 ---------- */}
       <div className="flex-1 overflow-y-auto scrollbar-thin">
         <div className="sticky top-0 z-10 bg-arena-bg/95 backdrop-blur border-b border-arena-line flex gap-1 px-3 pt-3">
           {TABS.map((t) => (
@@ -281,195 +279,34 @@ export default function ControlPage() {
           {activeTab === "info" && (
             <MatchInfoTab state={state} save={save} updateTeam={updateTeam} updateLineup={updateLineup} />
           )}
-          {activeTab === "lastpick" && (
-            <LastPickTab
+          {activeTab === "live" && (
+            <LiveTab
               state={state}
               champions={champions}
-              onAddRow={addLastPickRow}
-              onRemoveRow={removeLastPickRow}
-              onClickSlot={onClickLastPick}
-            />
-          )}
-          {activeTab === "draft" && (
-            <DraftTab
-              state={state}
-              champions={champions}
-              onClickBan={onClickBan}
-              onClickPick={onClickPick}
+              overlayUrl={overlayUrl}
+              currentPhase={currentPhase}
+              nextPhasePreview={nextPhasePreview}
+              remaining={remaining}
               swapMode={swapMode}
               swapSelection={swapSelection}
-              currentPhaseIndexActiveSide={currentPhase}
+              onAddLastPickRow={addLastPickRow}
+              onRemoveLastPickRow={removeLastPickRow}
+              onClickLastPick={onClickLastPick}
+              onClickBan={onClickBan}
+              onClickPick={onClickPick}
+              setBlueSide={setBlueSide}
+              setScore={setScore}
+              patch={patch}
+              doStart={doStart}
+              doStop={doStop}
+              doContinue={doContinue}
+              doReset={doReset}
+              doNext={doNext}
+              doPrevious={doPrevious}
             />
           )}
           {activeTab === "champions" && <ChampionsTab champions={champions} refresh={refreshChampions} />}
           {activeTab === "audio" && <AudioTab state={state} save={save} />}
-        </div>
-      </div>
-
-      {/* ---------- Phần 5: Control bar cố định, chiếm ~1/3 màn hình ---------- */}
-      <div className="h-[33vh] min-h-[300px] border-t-2 border-arena-gold/60 bg-arena-panel flex flex-col">
-        <div className="px-4 pt-2 pb-1 text-xs font-display tracking-widest text-arena-gold">6. CONTROL</div>
-        <div className="flex-1 grid grid-cols-3 gap-0 divide-x divide-arena-line overflow-hidden">
-          {/* Cột 1: thông tin game đấu */}
-          <div className="p-3 overflow-y-auto scrollbar-thin space-y-3">
-            <div className="text-xs uppercase tracking-wide text-gray-400">Cột 1 — Thông tin game đấu</div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-xs text-arena-blue">Đội bên XANH</label>
-                <select
-                  value={state.blueSide}
-                  onChange={(e) => setBlueSide(e.target.value)}
-                  className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
-                >
-                  <option value="A">{state.teams.A.name || "Team A"}</option>
-                  <option value="B">{state.teams.B.name || "Team B"}</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-arena-red">Đội bên ĐỎ</label>
-                <div className="w-full bg-arena-panel2/50 border border-arena-line rounded px-2 py-1.5 text-sm text-gray-400">
-                  {state.teams[redSide].name || "Team " + redSide} (tự động)
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-xs text-gray-400">Tỉ số {state.teams.A.name}</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={state.teams.A.score}
-                  onChange={(e) => setScore("A", e.target.value)}
-                  className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-gray-400">Tỉ số {state.teams.B.name}</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={state.teams.B.score}
-                  onChange={(e) => setScore("B", e.target.value)}
-                  className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs text-gray-400">Thời gian mỗi phase (giây)</label>
-              <input
-                type="number"
-                min={5}
-                value={state.control.phaseSeconds}
-                onChange={(e) =>
-                  patch({ control: { phaseSeconds: Math.max(5, parseInt(e.target.value, 10) || 30) } })
-                }
-                className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
-              />
-            </div>
-          </div>
-
-          {/* Cột 2: nút điều khiển */}
-          <div className="p-3 overflow-y-auto scrollbar-thin">
-            <div className="text-xs uppercase tracking-wide text-gray-400 mb-2">Cột 2 — Điều khiển</div>
-            <div className="grid grid-cols-2 gap-2">
-              <CtrlButton onClick={doStart} color="green" active={state.control.timer.running}>
-                ▶ Start
-              </CtrlButton>
-              <CtrlButton onClick={doStop} color="red" disabled={!state.control.timer.running} active={state.control.timer.running}>
-                ⏸ Stop
-              </CtrlButton>
-              <CtrlButton
-                onClick={doContinue}
-                disabled={state.control.timer.running || remaining <= 0}
-                active={!state.control.timer.running && remaining > 0 && remaining < state.control.phaseSeconds}
-                color="blue"
-              >
-                ⏵ Continue
-              </CtrlButton>
-              <CtrlButton onClick={doReset} color="gray">
-                ↺ Reset
-              </CtrlButton>
-              <CtrlButton onClick={doPrevious} color="gray">
-                ◀ Previous
-              </CtrlButton>
-              <CtrlButton onClick={doNext} color="gold">
-                Next ▶
-              </CtrlButton>
-            </div>
-            {swapMode && (
-              <div className="mt-3 text-xs bg-arena-gold/10 border border-arena-gold/40 rounded p-2 text-arena-gold">
-                Đang ở phase SWAP — bấm 2 tướng đã pick của cùng 1 đội (trong tab Draft) để đổi chỗ cho nhau.
-              </div>
-            )}
-          </div>
-
-          {/* Cột 3: trạng thái */}
-          <div className="p-3 overflow-y-auto scrollbar-thin space-y-3">
-            <div className="text-xs uppercase tracking-wide text-gray-400">Cột 3 — Trạng thái</div>
-            <div>
-              <div className="text-[11px] text-gray-400">Thời gian còn lại</div>
-              <div
-                className={`text-4xl font-display tabular-nums ${
-                  remaining <= 5 ? "text-red-500" : "text-white"
-                }`}
-              >
-                {remaining}s
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-gray-400">Phase hiện tại ({state.control.currentPhaseIndex + 1}/{state.phases.length})</div>
-              <div className="text-sm font-medium">{phaseLabel(currentPhase)}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-gray-400">Phase tiếp theo</div>
-              <div className="text-sm text-gray-300">{nextPhasePreview ? phaseLabel(nextPhasePreview) : "— Hết phase —"}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-gray-400">Link gán vào OBS (Browser Source)</div>
-              <div className="flex items-center gap-2">
-                <input
-                  readOnly
-                  value={overlayUrl}
-                  onClick={(e) => e.target.select()}
-                  className="flex-1 bg-arena-panel2 border border-arena-line rounded px-2 py-1 text-xs"
-                />
-                <button
-                  onClick={() => overlayUrl && navigator.clipboard.writeText(overlayUrl)}
-                  className="text-xs px-2 py-1 rounded border border-arena-line hover:border-arena-gold"
-                >
-                  Copy
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <div className="text-[11px] text-gray-400 mb-1">Khối Last Pick (G1-G6)</div>
-                <button
-                  onClick={() => patch({ control: { showLastPick: !state.control.showLastPick } })}
-                  className={`text-xs px-3 py-1.5 rounded border w-full ${
-                    state.control.showLastPick
-                      ? "border-arena-gold text-arena-gold bg-arena-gold/10"
-                      : "border-arena-line text-gray-400 hover:bg-arena-panel2"
-                  }`}
-                >
-                  {state.control.showLastPick ? "Đang HIỆN" : "Đang ẨN"}
-                </button>
-              </div>
-              <div>
-                <div className="text-[11px] text-gray-400 mb-1">Khối Ban/Pick</div>
-                <button
-                  onClick={() => patch({ control: { showBanPick: !state.control.showBanPick } })}
-                  className={`text-xs px-3 py-1.5 rounded border w-full ${
-                    state.control.showBanPick
-                      ? "border-arena-gold text-arena-gold bg-arena-gold/10"
-                      : "border-arena-line text-gray-400 hover:bg-arena-panel2"
-                  }`}
-                >
-                  {state.control.showBanPick ? "Đang HIỆN" : "Đang ẨN"}
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -507,43 +344,11 @@ function CtrlButton({ children, onClick, color = "gray", active, disabled }) {
 }
 
 // =====================================================================================
-// PHẦN 1: THÔNG TIN TRẬN ĐẤU
+// PHẦN 1: THÔNG TIN ĐỘI TUYỂN
 // =====================================================================================
 function MatchInfoTab({ state, save, updateTeam, updateLineup }) {
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="grid grid-cols-3 gap-3">
-        <div className="space-y-1">
-          <label className="text-xs text-gray-400">Tên vòng đấu</label>
-          <input
-            value={state.matchInfo.roundName}
-            onChange={(e) => save({ ...state, matchInfo: { ...state.matchInfo, roundName: e.target.value } })}
-            className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs text-gray-400">Thể thức (Bo mấy)</label>
-          <input
-            value={state.matchInfo.bo}
-            onChange={(e) => save({ ...state, matchInfo: { ...state.matchInfo, bo: e.target.value } })}
-            className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
-            placeholder="Bo3, Bo5..."
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs text-gray-400">Ván hiện tại (Game số mấy)</label>
-          <input
-            type="number"
-            min={1}
-            value={state.matchInfo.gameNumber}
-            onChange={(e) =>
-              save({ ...state, matchInfo: { ...state.matchInfo, gameNumber: Math.max(1, parseInt(e.target.value, 10) || 1) } })
-            }
-            className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-2 text-sm"
-          />
-        </div>
-      </div>
-
       <div className="grid grid-cols-2 gap-4">
         {["A", "B"].map((teamKey) => (
           <div key={teamKey} className="border border-arena-line rounded-lg p-4 bg-arena-panel space-y-3">
@@ -589,67 +394,41 @@ function MatchInfoTab({ state, save, updateTeam, updateLineup }) {
 }
 
 // =====================================================================================
-// PHẦN 2: LAST PICK
+// PHẦN 2: DRAFT & ĐIỀU KHIỂN (gộp Last Pick + Draft + Control thành 1 màn hình)
 // =====================================================================================
-function LastPickTab({ state, champions, onAddRow, onRemoveRow, onClickSlot }) {
-  const rowCount = state.lastPicks.A.length;
+function LiveTab({
+  state,
+  champions,
+  overlayUrl,
+  currentPhase,
+  nextPhasePreview,
+  remaining,
+  swapMode,
+  swapSelection,
+  onAddLastPickRow,
+  onRemoveLastPickRow,
+  onClickLastPick,
+  onClickBan,
+  onClickPick,
+  setBlueSide,
+  setScore,
+  patch,
+  doStart,
+  doStop,
+  doContinue,
+  doReset,
+  doNext,
+  doPrevious
+}) {
   const imageFor = (name) => champions.find((c) => c.name === name)?.image_url || null;
-  return (
-    <div className="space-y-4 max-w-5xl">
-      <div className="flex items-center justify-between">
-        <div className="text-sm text-gray-400">Tướng đã dùng ở các ván trước — mỗi hàng tương ứng 1 ván đấu.</div>
-        <button
-          onClick={onAddRow}
-          className="text-xs px-3 py-1.5 rounded border border-arena-gold text-arena-gold hover:bg-arena-gold/10"
-        >
-          + Thêm ván đấu
-        </button>
-      </div>
-
-      {["A", "B"].map((teamKey) => (
-        <div key={teamKey} className="space-y-2">
-          <div className={`text-sm font-display ${teamKey === state.blueSide ? "text-arena-blue" : "text-arena-red"}`}>
-            {state.teams[teamKey].name}
-          </div>
-          {Array.from({ length: rowCount }).map((_, rowIdx) => (
-            <div key={rowIdx} className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 w-14 shrink-0">Ván {rowIdx + 1}</span>
-              <div className="flex gap-2">
-                {state.lastPicks[teamKey][rowIdx].map((champ, slot) => (
-                  <button key={slot} onClick={() => onClickSlot(teamKey, rowIdx, slot)}>
-                    <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={48} className="hover:border-arena-gold" />
-                  </button>
-                ))}
-              </div>
-              {rowCount > 1 && teamKey === "A" && (
-                <button
-                  onClick={() => onRemoveRow(rowIdx)}
-                  className="text-[11px] text-gray-500 hover:text-red-400 ml-2"
-                  title="Xoá ván này"
-                >
-                  ✕ xoá ván
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// =====================================================================================
-// PHẦN 3: DRAFT
-// =====================================================================================
-function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSelection }) {
-  const imageFor = (name) => champions.find((c) => c.name === name)?.image_url || null;
-  const phase = state.phases[state.control.currentPhaseIndex];
+  const redSide = state.blueSide === "A" ? "B" : "A";
   const isActive = (side, kind, slot) =>
-    phase && phase.team === side && phase.type === kind && phase.slots?.includes(slot);
+    currentPhase && currentPhase.team === side && currentPhase.type === kind && currentPhase.slots?.includes(slot);
   const isSelected = (side, slot) => swapSelection?.side === side && swapSelection?.slot === slot;
+  const rowCount = state.lastPicks.A.length;
 
   const Side = ({ side }) => {
-    const teamKey = side === "blue" ? state.blueSide : state.blueSide === "A" ? "B" : "A";
+    const teamKey = side === "blue" ? state.blueSide : redSide;
     const color = side === "blue" ? "border-arena-blue" : "border-arena-red";
     const ringColor = side === "blue" ? "ring-arena-blue" : "ring-arena-red";
     const bgColor = side === "blue" ? "bg-arena-blue" : "bg-arena-red";
@@ -691,37 +470,255 @@ function DraftTab({ state, champions, onClickBan, onClickPick, swapMode, swapSel
             );
           })}
         </div>
-        <div className="text-xs w-16 text-gray-400 font-display">
-          {state.teams[teamKey].name}
-        </div>
+        <div className="text-xs w-16 text-gray-400 font-display">{state.teams[teamKey].name}</div>
       </div>
     );
   };
 
   return (
-    <div className="space-y-4">
-      {swapMode && (
-        <div className="text-xs bg-arena-gold/10 border border-arena-gold/40 rounded p-2 text-arena-gold max-w-xl">
-          Chế độ SWAP: bấm 1 tướng đã pick, rồi bấm tướng thứ 2 CÙNG ĐỘI để đổi vị trí.
-        </div>
-      )}
-      <div className="flex items-start justify-between gap-8 overflow-x-auto scrollbar-thin pb-4">
-        <Side side="blue" />
-        <Side side="red" />
+    <div className="space-y-5 max-w-6xl">
+      {/* ----- Last Pick (G1-G6) ----- */}
+      <div className="flex items-start justify-between">
+        <LastPickSideGrid state={state} teamKey={state.blueSide} imageFor={imageFor} onClickSlot={onClickLastPick} align="left" />
+        <LastPickSideGrid state={state} teamKey={redSide} imageFor={imageFor} onClickSlot={onClickLastPick} align="right" />
       </div>
-      <p className="text-xs text-gray-500 max-w-xl">
-        Ô viền màu (xanh/đỏ) = phase đang diễn ra hiện tại. Trên overlay OBS, ô này sẽ hiện
-        tướng dạng "đang nháy" (tô vàng, ẩn hình thật) cho tới khi bạn bấm <strong>Next</strong> —
-        lúc đó overlay mới hiện ảnh tướng thật và thanh giờ nhảy sang đội đối diện. Ở đây (trang
-        điều khiển) bạn luôn thấy đầy đủ tên/ảnh tướng đã chọn để dễ kiểm tra, và có thể bấm vào
-        bất kỳ ô nào, bất cứ lúc nào để đổi ý trước khi bấm Next.
-      </p>
+
+      {/* ----- hàng trạng thái: phase hiện tại/tiếp theo | thời gian | ẩn/hiện ----- */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-rows-2 gap-2">
+          <StatusBox label="Phase hiện tại">{phaseLabel(currentPhase)}</StatusBox>
+          <StatusBox label="Phase tiếp theo">{nextPhasePreview ? phaseLabel(nextPhasePreview) : "— Hết phase —"}</StatusBox>
+        </div>
+        <div className="bg-arena-panel border border-arena-line rounded-lg flex flex-col items-center justify-center py-2">
+          <div className="text-[11px] text-gray-400">Thời gian còn lại</div>
+          <div className={`text-4xl font-display tabular-nums ${remaining <= 5 ? "text-red-500" : "text-white"}`}>
+            {remaining}s
+          </div>
+        </div>
+        <div className="grid grid-rows-2 gap-2">
+          <StatusBox label="Last Pick trên overlay">{state.control.showLastPick ? "Đang HIỆN" : "Đang ẨN"}</StatusBox>
+          <StatusBox label="Ban/Pick trên overlay">{state.control.showBanPick ? "Đang HIỆN" : "Đang ẨN"}</StatusBox>
+        </div>
+      </div>
+
+      {/* ----- Draft: ban/pick + preview bảng trận đấu ----- */}
+      <div className="space-y-2">
+        {swapMode && (
+          <div className="text-xs bg-arena-gold/10 border border-arena-gold/40 rounded p-2 text-arena-gold max-w-xl">
+            Chế độ SWAP: bấm 1 tướng đã pick, rồi bấm tướng thứ 2 CÙNG ĐỘI để đổi vị trí.
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-4 overflow-x-auto scrollbar-thin pb-2">
+          <Side side="blue" />
+          <div className="flex flex-col items-center gap-2 px-4 shrink-0">
+            <div className="text-lg font-display font-bold text-white uppercase">{state.matchInfo.roundName}</div>
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded bg-arena-blue" />
+              <span className="text-xs text-gray-400">vs</span>
+              <div className="w-9 h-9 rounded bg-arena-red" />
+            </div>
+            <div className="flex items-center gap-3 font-display font-bold text-xl">
+              <span>{state.teams.A.score}</span>
+              <span>{state.teams.B.score}</span>
+            </div>
+          </div>
+          <Side side="red" />
+        </div>
+        <p className="text-xs text-gray-500 max-w-2xl">
+          Ô viền màu = phase đang diễn ra hiện tại. Trên overlay OBS, ô này hiện tướng dạng "đang
+          nháy" (tô vàng) cho tới khi bạn bấm Next — lúc đó mới hiện ảnh tướng thật và thanh giờ
+          nhảy sang đội đối diện. Ở đây bạn luôn thấy đầy đủ tên/ảnh tướng đã chọn, và có thể bấm
+          vào bất kỳ ô nào, bất cứ lúc nào để đổi ý trước khi bấm Next.
+        </p>
+      </div>
+
+      {/* ----- các hàng nút điều khiển ----- */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <CtrlButton onClick={doStart} color="green" active={state.control.timer.running}>
+              ▶ Start
+            </CtrlButton>
+            <CtrlButton onClick={doStop} color="red" disabled={!state.control.timer.running} active={state.control.timer.running}>
+              ⏸ Pause
+            </CtrlButton>
+            <CtrlButton onClick={doPrevious} color="gray">
+              ◀ Previous
+            </CtrlButton>
+            <CtrlButton onClick={doNext} color="gold">
+              Next ▶
+            </CtrlButton>
+            <CtrlButton onClick={doReset} color="gray">
+              ↺ Reset
+            </CtrlButton>
+            <CtrlButton
+              onClick={doContinue}
+              disabled={state.control.timer.running || remaining <= 0}
+              active={!state.control.timer.running && remaining > 0 && remaining < state.control.phaseSeconds}
+              color="blue"
+            >
+              ⏵ Continue
+            </CtrlButton>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <ToggleButton
+              active={state.control.showBanPick}
+              onClick={() => patch({ control: { showBanPick: !state.control.showBanPick } })}
+            >
+              {state.control.showBanPick ? "Ẩn Ban/Pick" : "Hiện Ban/Pick"}
+            </ToggleButton>
+            <ToggleButton
+              active={state.control.showLastPick}
+              onClick={() => patch({ control: { showLastPick: !state.control.showLastPick } })}
+            >
+              {state.control.showLastPick ? "Ẩn Last Pick" : "Hiện Last Pick"}
+            </ToggleButton>
+            <ToggleButton active onClick={onAddLastPickRow}>
+              + Add Last Pick
+            </ToggleButton>
+            <ToggleButton
+              active={false}
+              disabled={rowCount <= 1}
+              onClick={() => onRemoveLastPickRow(rowCount - 1)}
+            >
+              − Delete Last Pick
+            </ToggleButton>
+          </div>
+        </div>
+
+        <div className="space-y-2 bg-arena-panel border border-arena-line rounded-lg p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-xs text-arena-blue">Đội bên XANH</label>
+              <select
+                value={state.blueSide}
+                onChange={(e) => setBlueSide(e.target.value)}
+                className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
+              >
+                <option value="A">{state.teams.A.name || "Team A"}</option>
+                <option value="B">{state.teams.B.name || "Team B"}</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-arena-red">Đội bên ĐỎ</label>
+              <div className="w-full bg-arena-panel2/50 border border-arena-line rounded px-2 py-1.5 text-sm text-gray-400">
+                {state.teams[redSide].name || "Team " + redSide} (tự động)
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-xs text-gray-400">Tỉ số {state.teams.A.name}</label>
+              <input
+                type="number"
+                min={0}
+                value={state.teams.A.score}
+                onChange={(e) => setScore("A", e.target.value)}
+                className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-gray-400">Tỉ số {state.teams.B.name}</label>
+              <input
+                type="number"
+                min={0}
+                value={state.teams.B.score}
+                onChange={(e) => setScore("B", e.target.value)}
+                className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-gray-400">Thời gian mỗi phase (giây)</label>
+            <input
+              type="number"
+              min={5}
+              value={state.control.phaseSeconds}
+              onChange={(e) => patch({ control: { phaseSeconds: Math.max(5, parseInt(e.target.value, 10) || 30) } })}
+              className="w-full bg-arena-panel2 border border-arena-line rounded px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-gray-400">Tên vòng đấu</label>
+            <input
+              value={state.matchInfo.roundName}
+              onChange={(e) => patch({ matchInfo: { roundName: e.target.value } })}
+              className="w-full bg-arena-panel2 border border-arena-line rounded px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-gray-400">Link gán vào OBS (Browser Source)</label>
+            <div className="flex items-center gap-2">
+              <input
+                readOnly
+                value={overlayUrl}
+                onClick={(e) => e.target.select()}
+                className="flex-1 bg-arena-panel2 border border-arena-line rounded px-2 py-1 text-xs"
+              />
+              <button
+                onClick={() => overlayUrl && navigator.clipboard.writeText(overlayUrl)}
+                className="text-xs px-2 py-1 rounded border border-arena-line hover:border-arena-gold"
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusBox({ label, children }) {
+  return (
+    <div className="bg-arena-panel border border-arena-line rounded-lg px-3 py-2 flex flex-col justify-center">
+      <div className="text-[10px] text-gray-400 uppercase tracking-wide">{label}</div>
+      <div className="text-sm font-medium truncate">{children}</div>
+    </div>
+  );
+}
+
+function ToggleButton({ children, active, onClick, disabled }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`text-xs px-3 py-2 rounded border font-display tracking-wide ${
+        disabled
+          ? "border-arena-line text-gray-600 cursor-not-allowed"
+          : active
+          ? "border-arena-gold text-arena-gold bg-arena-gold/10 hover:bg-arena-gold/20"
+          : "border-arena-line text-gray-300 hover:bg-arena-panel2"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function LastPickSideGrid({ state, teamKey, imageFor, onClickSlot, align }) {
+  const rows = state.lastPicks[teamKey];
+  const reverse = align === "right";
+  return (
+    <div className="flex flex-col gap-1.5">
+      {rows.map((row, rowIdx) => (
+        <div key={rowIdx} className={`flex items-center gap-1.5 ${reverse ? "flex-row-reverse" : ""}`}>
+          <span className="text-sm font-display font-bold w-8 text-center text-gray-400">G{rowIdx + 1}</span>
+          <div className={`flex gap-1 ${reverse ? "flex-row-reverse" : ""}`}>
+            {row.map((champ, slot) => (
+              <button key={slot} onClick={() => onClickSlot(teamKey, rowIdx, slot)}>
+                <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={36} className="hover:border-arena-gold" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
 // =====================================================================================
-// PHẦN 4: QUẢN LÝ AVATAR TƯỚNG
+// PHẦN 3: QUẢN LÝ AVATAR TƯỚNG
 // =====================================================================================
 function ChampionsTab({ champions, refresh }) {
   const [editing, setEditing] = useState(null); // champion object
@@ -833,7 +830,7 @@ function ChampionsTab({ champions, refresh }) {
 }
 
 // =====================================================================================
-// PHẦN 5: QUẢN LÝ ÂM THANH
+// PHẦN 4: QUẢN LÝ ÂM THANH
 // =====================================================================================
 function AudioTab({ state, save }) {
   const setAudio = (field, value) => {
