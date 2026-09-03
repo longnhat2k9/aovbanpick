@@ -435,48 +435,59 @@ function LiveTab({
     const bans = state.draft[side].bans;
     const picks = state.draft[side].picks;
     const reverse = side === "red";
+    const team = state.teams[teamKey];
     return (
-      <div className={`flex items-center gap-2 ${reverse ? "flex-row-reverse" : ""}`}>
-        <div className="flex flex-col gap-1.5">
+      <div className={`flex flex-col gap-1.5 ${reverse ? "items-end" : "items-start"}`}>
+        <div className="text-xs font-display font-bold text-gray-400 uppercase">{team.name}</div>
+        <div className={`flex gap-1.5 ${reverse ? "flex-row-reverse" : ""}`}>
           {bans.map((champ, i) => {
             const active = isActive(side, "ban", i);
             return (
               <button
                 key={i}
                 onClick={() => onClickBan(side, i)}
-                className={`rounded ${active ? `ring-2 ${ringColor}` : ""} ${active && !champ ? bgColor : ""}`}
+                className={`relative w-11 h-11 rounded border overflow-hidden ${color}/50 ${
+                  active ? `ring-2 ${ringColor}` : ""
+                } ${active && !champ ? bgColor : "bg-arena-panel2"}`}
               >
-                <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} dimmed className={`border ${color}/40`} />
+                {champ && imageFor(champ) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageFor(champ)} alt={champ} className="absolute inset-0 w-full h-full object-cover" />
+                ) : null}
               </button>
             );
           })}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className={`flex gap-1.5 ${reverse ? "flex-row-reverse" : ""}`}>
           {picks.map((champ, i) => {
             const active = isActive(side, "pick", i);
             return (
               <button
                 key={i}
                 onClick={() => onClickPick(side, i)}
-                className={`flex items-center gap-2 rounded border px-2 py-1 w-44 ${
-                  active && !champ ? `${bgColor} border-transparent` : `${color}/50 bg-arena-panel2`
-                } ${active ? `ring-2 ${ringColor}` : ""} ${isSelected(side, i) ? "ring-2 ring-white" : ""} ${
-                  reverse ? "flex-row-reverse text-right" : ""
-                }`}
+                className={`relative w-20 h-24 rounded border overflow-hidden ${
+                  active && !champ ? bgColor : `${color}/50 bg-arena-panel2`
+                } ${active ? `ring-2 ${ringColor}` : ""} ${isSelected(side, i) ? "ring-2 ring-white" : ""}`}
               >
-                <ChampionAvatar name={champ} imageUrl={imageFor(champ)} size={40} />
-                <span className="text-xs truncate">{champ || `Pick ${i + 1}`}</span>
+                {champ && imageFor(champ) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageFor(champ)} alt={champ} className="absolute inset-0 w-full h-full object-cover" />
+                ) : null}
+                <div className="absolute bottom-0 left-0 right-0 bg-black/65 py-0.5">
+                  <span className="text-[10px] font-display font-bold uppercase truncate block px-0.5 text-center">
+                    {champ || team.lineup[i] || `P${i + 1}`}
+                  </span>
+                </div>
               </button>
             );
           })}
         </div>
-        <div className="text-xs w-16 text-gray-400 font-display">{state.teams[teamKey].name}</div>
       </div>
     );
   };
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="space-y-5">
       {/* ----- Last Pick (G1-G6) ----- */}
       <div className="flex items-start justify-between">
         <LastPickSideGrid state={state} teamKey={state.blueSide} imageFor={imageFor} onClickSlot={onClickLastPick} align="left" />
@@ -508,7 +519,7 @@ function LiveTab({
             Chế độ SWAP: bấm 1 tướng đã pick, rồi bấm tướng thứ 2 CÙNG ĐỘI để đổi vị trí.
           </div>
         )}
-        <div className="flex items-center justify-between gap-4 overflow-x-auto scrollbar-thin pb-2">
+        <div className="flex items-end justify-between gap-4">
           <Side side="blue" />
           <div className="flex flex-col items-center gap-2 px-4 shrink-0">
             <div className="text-lg font-display font-bold text-white uppercase">{state.matchInfo.roundName}</div>
