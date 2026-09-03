@@ -21,6 +21,36 @@ const SIDE_W = CARD_W * 5;
 const CENTER_W = 240;
 const HUD_WIDTH = SIDE_W * 2 + CENTER_W;
 
+// Hook dùng chung cho hiệu ứng hiện/ẩn có animation: khi target=false, phần tử vẫn được
+// giữ trong DOM thêm `durationMs` để chạy hết hiệu ứng mờ dần/trượt rồi mới gỡ hẳn; khi
+// target=true, mount ngay rồi kích hoạt "shown" ở khung hình kế tiếp để CSS transition
+// thực sự chạy (không bị nhảy thẳng lên trạng thái cuối).
+function useToggleAnimation(target, durationMs) {
+  const [mounted, setMounted] = useState(target);
+  const [shown, setShown] = useState(target);
+  const hideTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    if (target) {
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      setMounted(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+    } else {
+      setShown(false);
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      hideTimeoutRef.current = setTimeout(() => setMounted(false), durationMs);
+    }
+    return () => {
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+    };
+  }, [target, durationMs]);
+
+  return { mounted, shown };
+}
+
+const LASTPICK_TRANSITION_MS = 500;
+const BANPICK_TRANSITION_MS = 500;
+
 export default function OverlayPage() {
   const { state, loading, error, getServerNow } = useMatchState(250);
   const { champions } = useChampions();
@@ -70,6 +100,11 @@ export default function OverlayPage() {
   const remaining = state ? computeRemainingSeconds(state.control.timer, getServerNow()) : 0;
   const remainingPct = state ? Math.max(0, Math.min(100, (remaining / state.control.phaseSeconds) * 100)) : 0;
 
+  const { mounted: lastPickMounted, shown: lastPickShown } = useToggleAnimation(
+    Boolean(state?.control?.draftStarted && state?.control?.showLastPick),
+    LASTPICK_TRANSITION_MS
+  );
+
   useDraftAudio(state, true);
 
   if (loading || (!state && !error)) return null;
@@ -101,8 +136,15 @@ export default function OverlayPage() {
 
       {showMainLayout && (
         <>
-          {state.control.showLastPick && (
-            <div className="flex items-start justify-between p-3">
+          {lastPickMounted && (
+            <div
+              className="flex items-start justify-between p-3"
+              style={{
+                opacity: lastPickShown ? 1 : 0,
+                transform: lastPickShown ? "translateY(0)" : "translateY(24px)",
+                transition: `opacity ${LASTPICK_TRANSITION_MS}ms ease-out, transform ${LASTPICK_TRANSITION_MS}ms ease-out`
+              }}
+            >
               <LastPickGrid state={state} teamKey={state.blueSide} imageFor={imageFor} side="blue" />
               <LastPickGrid state={state} teamKey={redSide} imageFor={imageFor} side="red" />
             </div>
@@ -122,6 +164,7 @@ export default function OverlayPage() {
                 imageFor={imageFor}
                 currentPhase={currentPhase}
                 remainingPct={remainingPct}
+                showBanPick={state.control.showBanPick}
               />
             </div>
           </div>
@@ -218,12 +261,19 @@ function LastPickGrid({ state, teamKey, imageFor, side }) {
 const BAN_H = 40;
 const CARD_H = 112;
 
-function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct }) {
+function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct, showBanPick }) {
+  const sideStyle = (dir) => ({
+    width: SIDE_W,
+    opacity: showBanPick ? 1 : 0,
+    transform: showBanPick ? "translateX(0)" : `translateX(${dir === "left" ? -SIDE_W : SIDE_W}px)`,
+    transition: `opacity ${BANPICK_TRANSITION_MS}ms ease-out, transform ${BANPICK_TRANSITION_MS}ms ease-out`
+  });
+
   return (
-    <div className="bg-black/75 border border-white/10">
-      {/* hàng ban — tên vòng đấu nằm cùng hàng, ở giữa */}
+    <div className="bg-black/75 border border-white/10 overflow-hidden">
+      {/* hàng ban — tên vòng đấu nằm cùng hàng, ở giữa; mỗi bên trượt ra mép ngoài khi ẩn */}
       <div className="flex items-center" style={{ height: BAN_H + 6 }}>
-        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1">
+        <div style={sideStyle("left")} className="flex items-center gap-1 px-1">
           <BanRow side="blue" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
         <div style={{ width: CENTER_W }} className="flex items-center justify-center px-2">
@@ -231,7 +281,7 @@ function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct }) {
             {state.matchInfo.roundName}
           </span>
         </div>
-        <div style={{ width: SIDE_W }} className="flex items-center gap-1 px-1 flex-row-reverse">
+        <div style={sideStyle("right")} className="flex items-center gap-1 px-1 flex-row-reverse">
           <BanRow side="red" state={state} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
       </div>
@@ -241,13 +291,13 @@ function DraftHud({ state, blue, red, imageFor, currentPhase, remainingPct }) {
 
       {/* hàng pick + bảng trận đấu */}
       <div className="flex items-stretch">
-        <div style={{ width: SIDE_W }} className="flex">
+        <div style={sideStyle("left")} className="flex">
           <PickRow side="blue" state={state} team={blue} imageFor={imageFor} currentPhase={currentPhase} />
         </div>
         <div style={{ width: CENTER_W }}>
           <CompactMatchPanel state={state} blue={blue} red={red} />
         </div>
-        <div style={{ width: SIDE_W }} className="flex">
+        <div style={sideStyle("right")} className="flex">
           <PickRow side="red" state={state} team={red} imageFor={imageFor} currentPhase={currentPhase} reverse />
         </div>
       </div>

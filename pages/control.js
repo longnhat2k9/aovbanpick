@@ -441,18 +441,33 @@ export default function ControlPage() {
                 </button>
               </div>
             </div>
-            <div>
-              <div className="text-[11px] text-gray-400 mb-1">Khối Last Pick (G1-G6) trên overlay</div>
-              <button
-                onClick={() => patch({ control: { showLastPick: !state.control.showLastPick } })}
-                className={`text-xs px-3 py-1.5 rounded border w-full ${
-                  state.control.showLastPick
-                    ? "border-arena-gold text-arena-gold bg-arena-gold/10"
-                    : "border-arena-line text-gray-400 hover:bg-arena-panel2"
-                }`}
-              >
-                {state.control.showLastPick ? "Đang HIỆN — bấm để ẨN" : "Đang ẨN — bấm để HIỆN"}
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="text-[11px] text-gray-400 mb-1">Khối Last Pick (G1-G6)</div>
+                <button
+                  onClick={() => patch({ control: { showLastPick: !state.control.showLastPick } })}
+                  className={`text-xs px-3 py-1.5 rounded border w-full ${
+                    state.control.showLastPick
+                      ? "border-arena-gold text-arena-gold bg-arena-gold/10"
+                      : "border-arena-line text-gray-400 hover:bg-arena-panel2"
+                  }`}
+                >
+                  {state.control.showLastPick ? "Đang HIỆN" : "Đang ẨN"}
+                </button>
+              </div>
+              <div>
+                <div className="text-[11px] text-gray-400 mb-1">Khối Ban/Pick</div>
+                <button
+                  onClick={() => patch({ control: { showBanPick: !state.control.showBanPick } })}
+                  className={`text-xs px-3 py-1.5 rounded border w-full ${
+                    state.control.showBanPick
+                      ? "border-arena-gold text-arena-gold bg-arena-gold/10"
+                      : "border-arena-line text-gray-400 hover:bg-arena-panel2"
+                  }`}
+                >
+                  {state.control.showBanPick ? "Đang HIỆN" : "Đang ẨN"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
