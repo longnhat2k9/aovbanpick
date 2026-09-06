@@ -523,14 +523,16 @@ function LiveTab({
           <Side side="blue" />
           <div className="flex flex-col items-center gap-2 px-4 shrink-0">
             <div className="text-lg font-display font-bold text-white uppercase">{state.matchInfo.roundName}</div>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded bg-arena-blue" />
+            <div className="flex items-center gap-4">
+              <div className="flex flex-col items-center gap-1">
+                <ChampionAvatar name={state.teams.A.name} imageUrl={state.teams.A.logo} size={44} />
+                <span className="font-display font-bold text-xl">{state.teams.A.score}</span>
+              </div>
               <span className="text-xs text-gray-400">vs</span>
-              <div className="w-9 h-9 rounded bg-arena-red" />
-            </div>
-            <div className="flex items-center gap-3 font-display font-bold text-xl">
-              <span>{state.teams.A.score}</span>
-              <span>{state.teams.B.score}</span>
+              <div className="flex flex-col items-center gap-1">
+                <ChampionAvatar name={state.teams.B.name} imageUrl={state.teams.B.logo} size={44} />
+                <span className="font-display font-bold text-xl">{state.teams.B.score}</span>
+              </div>
             </div>
           </div>
           <Side side="red" />
